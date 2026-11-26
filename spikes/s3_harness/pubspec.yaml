@@ -1,0 +1,10 @@
+name: s3_harness
+description: Testes automáticos comuns do spike S3 (comparação de motores de áudio).
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ^3.9.0
+
+dev_dependencies:
+  test: ^1.25.0

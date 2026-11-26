@@ -1,0 +1,15 @@
+name: s4_shazam
+description: >-
+  Spike S4 — assinatura de áudio no formato do Shazam e reconhecimento.
+  Porte em Dart do algoritmo do SongRec (GPL-3.0).
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  fftea: ^1.5.0
+
+dev_dependencies:
+  test: ^1.25.0

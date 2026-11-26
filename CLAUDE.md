@@ -1,0 +1,55 @@
+# SoundMix
+
+App de música **gratuito, sem anúncios e offline-first** para **Android e Windows**: player estilo Musicolet, downloader de YouTube/YT Music (yt-dlp local), reconhecimento tipo Shazam, aba **Studio** para músicos (BPM, tom, afinação, pitch/tempo, stems) e conversa PC ↔ celular.
+
+Antes de mexer em qualquer área, ler o resumo [docs/00-resumo-pesquisa.md](docs/00-resumo-pesquisa.md) e o documento da área em [docs/pesquisa/](docs/pesquisa/). Plano: [docs/roadmap.md](docs/roadmap.md). Decisões: `docs/adr/`.
+
+## Regras do projeto
+
+- **100% gratuito** para desenvolver e para usar: nada de serviço pago, API com cobrança ou período de teste. Serviços externos permitidos: MusicBrainz, Cover Art Archive, AcoustID (chave gratuita), LRCLIB, SponsorBlock, Hugging Face (download de modelos) e a API não oficial do Shazam (sempre com alternativa).
+- **Pesquisar e validar antes de implementar** pontos críticos: spike pequeno + ADR em `docs/adr/`.
+- Download **só com yt-dlp local**: nunca usar sites ou APIs de conversão de terceiros. Nunca usar cookies/conta Google no downloader.
+- Desenvolvimento nesta máquina (Windows 11, Ryzen 7 5800H, GTX 1650, 16 GB).
+- Conversa e documentação em português (BR); código, identificadores e mensagens de commit em inglês.
+
+## Licença (decidida em 26/11/2026)
+
+- O SoundMix é **GPL-3.0-or-later** ([LICENSE](LICENSE)). Todo arquivo de código novo começa com `// SPDX-License-Identifier: GPL-3.0-or-later` (ou `#` em scripts).
+- Só usar dependências com licença compatível: MIT, BSD, Apache-2.0, ISC, Zlib, MPL-2.0, LGPL, GPL-3.0. Nada de GPL-2.0-only, de licenças proprietárias ou de modelos/dados não comerciais (CC BY-NC, CC BY-NC-ND).
+- Código portado ou adaptado de outro projeto leva crédito no cabeçalho e no README (ex.: SongRec no reconhecimento).
+
+## Stack
+
+Decidido: Flutter (stable ~3.50 / Dart ~3.14) para Android (minSdk 24) e Windows 10+; yt-dlp com runtime JS (Deno no Windows; QuickJS no Android via `youtubedl-android`).
+
+Motor do player: `mpv_audio_kit` (ADR 0002 — validado no Windows, falta o Android), atrás da interface `AudioEngine`.
+
+Reconhecimento: assinatura do Shazam em Dart, portada do SongRec (ADR 0003; código GPL-3.0), atrás da interface `Recognizer`, com fila offline e respeito ao limite de requisições.
+
+A validar (ver roadmap): `flutter_soloud` + Signalsmith Stretch (Studio), `drift` (banco), Riverpod (estado), `bonsoir` + `shelf` (sincronização), ONNX Runtime (stems e batidas).
+
+No Flutter 3.50, `package:flutter/material.dart` está obsoleto: usar o pacote `material_ui` (`package:material_ui/material_ui.dart`) no código novo.
+
+## Arquitetura (planejada)
+
+- `lib/features/<área>/` — telas e estado por área: `player`, `library`, `downloader`, `recognition`, `studio`, `sync`, `settings`.
+- `lib/core/` — modelos, banco, serviços. Tudo que depende de plataforma ou de biblioteca nativa fica atrás de uma interface (`AudioEngine`, `Downloader`, `Recognizer`, `StemSeparator`, `SyncTransport`) com implementações por plataforma. Trocar um motor não pode exigir mexer nas telas.
+- `native/` — C/C++ compartilhado via FFI (DSP do Studio etc.).
+- Listas grandes com `ListView.builder`, cache de miniaturas e consultas paginadas; trabalho pesado em isolates.
+
+## Ambiente desta máquina
+
+- Ferramentas ficam em `%USERPROFILE%\develop\`: `flutter\` (3.50.1), `android-sdk\`, `pub-cache\`, `tools\yt-dlp\` (yt-dlp + Deno), `tools\quickjs\`. Android Studio em `%LOCALAPPDATA%\Programs\Android Studio` (JBR = JDK 25).
+- **Antes de qualquer comando Flutter/Android/yt-dlp:** `. .\tools\dev-env.ps1` (PowerShell) ou `source tools/dev-env.sh` (Git Bash).
+- Spikes da Fase 0 ficam em `spikes/`, cada um com um `RESULTADOS.md`.
+
+## Armadilhas conhecidas
+
+- **O app Claude roda isolado (MSIX):** o que for gravado em `%APPDATA%`/`%LOCALAPPDATA%` (novas pastas) e no registro/variáveis de ambiente do usuário vai para uma área privada do app (`AppData\Local\Packages\Claude_pzs8sxrjxfjjc\LocalCache`), invisível fora dele. Nunca instalar SDKs ou caches no AppData a partir daqui; usar `%USERPROFILE%\develop\`. Para o usuário enxergar as ferramentas fora do Claude, ele roda `tools/setup-user-env.ps1` num terminal normal.
+- Dentro do app Claude, o Gradle falha com `Unable to establish loopback connection` (`Invalid argument: connect`): o Java não consegue criar sockets AF_UNIX na pasta temporária virtualizada. O `dev-env` resolve com `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=%USERPROFILE%\develop\tmp`. Forçar IPv4 não resolve.
+- `sdkmanager --licenses` não recebe respostas por pipe no PowerShell: usar Git Bash com `yes |`.
+- O Java 8 está no PATH: o Gradle precisa de JDK 17+ (o `dev-env` aponta `JAVA_HOME` para o JBR do Android Studio).
+- O yt-dlp precisa de runtime JS para o YouTube (Deno/QuickJS); sem ele os formatos somem ou o download é estrangulado.
+- A notificação de mídia do Android não anima visualizador. Visualizador fora do app exige tela de bloqueio própria, papel de parede animado ou sobreposição.
+- Separação de stems é pesada (modelos de 136–300 MB, ~2 GB de RAM): PC por padrão; modelos baixados sob demanda.
+- "Melhor qualidade" = fluxo original (Opus/AAC) remuxado, nunca recodificado para MP3.

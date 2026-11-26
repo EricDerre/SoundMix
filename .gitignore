@@ -1,0 +1,24 @@
+# Sistema e editores
+Thumbs.db
+desktop.ini
+.DS_Store
+.idea/
+.vscode/
+*.iml
+
+# Saídas de build do Flutter (cada projeto também tem o seu .gitignore)
+build/
+.dart_tool/
+
+# Mídia e arquivos de teste dos spikes (nunca versionar músicas baixadas)
+*.opus
+*.webm
+*.m4a
+*.mp3
+*.flac
+*.wav
+archive*.txt
+
+# Modelos de IA são baixados sob demanda
+*.onnx
+*.tflite
