@@ -39,6 +39,12 @@ Detalhes em [`spikes/s3_harness/RESULTADOS.md`](../../spikes/s3_harness/RESULTAD
 
 **Notificação / barra de status (Android):** a notificação de mídia é desenhada pelo próprio sistema. **Não dá para animar um visualizador nela**, e o sistema limita as atualizações de notificação a poucas por segundo. Dá para personalizar capa, cores, botões e barra de progresso.
 
+**Decisão sobre a notificação/barra de status (26/11/2026):** o usuário quis o visualizador na notificação/barra de status (não na borda, estilo Muviz). O Android moderno não permite isso de forma decente:
+- Desde o **Android 13** os controles de mídia da barra de notificação, das configurações rápidas e da tela de bloqueio são desenhados pelo **sistema** a partir da sessão de mídia (`MediaSession`/`PlaybackState`); o layout próprio de notificação de mídia (`DecoratedMediaCustomViewStyle`) foi descontinuado e no Media3 é "no-op".
+- O sistema limita a taxa de atualização de notificações por app (5 a 50 por segundo, conforme a versão) e descarta o excesso → animação travada e gasto de bateria.
+
+**Plano:** na notificação, usar o player de mídia do sistema **o mais rico possível**: capa (que vira o fundo do cartão no Android 13+), cores da capa, título/artista/álbum, botões extras (favoritar, repetir, aleatório, ±10 s) e a barra de progresso ondulada animada que o próprio Android desenha enquanto toca. O **visualizador animado de verdade** fica no app, na tela de bloqueio própria e/ou no papel de parede animado (opções abaixo).
+
 **Tela de bloqueio — três caminhos (podem coexistir):**
 
 | Opção | Como fica | Prós | Contras |
@@ -48,6 +54,14 @@ Detalhes em [`spikes/s3_harness/RESULTADOS.md`](../../spikes/s3_harness/RESULTAD
 | C. Sobreposição na borda / barra de navegação (estilo Muviz) | Faixa animada por cima de qualquer app | Aparece em qualquer app | Precisa da permissão "sobrepor a outros apps"; não aparece no bloqueio |
 
 A API `Visualizer` do Android exigiria permissão de gravar áudio; usando a FFT do nosso motor, isso não é necessário.
+
+**Decisão (26/11/2026): opção A, tela de bloqueio própria.** Como fazer funcionar no Android atual:
+- **Restrição:** desde o Android 10, app em segundo plano não abre telas sozinho. A tela precisa abrir quando a tela do celular apaga com música tocando (receptor de `SCREEN_OFF` no serviço de reprodução), e isso exige uma exceção.
+- **Caminho 1 — permissão "Aparecer sobre outros apps"** (`SYSTEM_ALERT_WINDOW`), o mesmo que o Poweramp usa para o player no bloqueio. No Android 15, para apps instalados fora da Play Store, ela virou "configuração restrita": o usuário toca em ⋮ → "Permitir configurações restritas" nas informações do app e depois liga a permissão. O app guia esses passos.
+- **Caminho 2 — notificação de tela cheia** (`USE_FULL_SCREEN_INTENT`, a mesma dos alarmes): no Android 14 vem liberada por padrão e só a Play Store a revoga; o app confere com `canUseFullScreenIntent()` e, se preciso, abre o ajuste "Notificações em tela cheia".
+- **Sem nenhuma das duas:** a tela só aparece se o SoundMix estava aberto na hora de bloquear (`setShowWhenLocked`).
+- **Segurança:** a tela fica *sobre* o bloqueio sem desbloquear o aparelho; para sair para o sistema, pede a senha/biometria (`requestDismissKeyguard`).
+- Validar no celular real: **spike S7**.
 
 **Windows:** mini-player "sempre no topo" com visualizador, controles na miniatura da barra de tarefas e no painel de mídia do Windows (SMTC).
 
@@ -65,3 +79,5 @@ Comparar `mpv_audio_kit` e `media_kit` no Android e no Windows:
 
 - [mpv_audio_kit](https://pub.dev/packages/mpv_audio_kit) · [media_kit](https://pub.dev/packages/media_kit) · [just_audio](https://pub.dev/packages/just_audio) · [audio_service](https://pub.dev/packages/audio_service) · [flutter_soloud](https://pub.dev/packages/flutter_soloud)
 - [audio_service_win](https://pub.dev/packages/audio_service_win) · [smtc_windows](https://pub.dev/packages/smtc_windows)
+- [Mudanças do Android 15](https://developer.android.com/about/versions/15/behavior-changes-15) · [Abrir telas em segundo plano — exceções](https://developer.android.com/guide/components/activities/background-starts) · [Limites da notificação de tela cheia (AOSP)](https://source.android.com/docs/core/permissions/fsi-limits) · [Poweramp: permissão de sobreposição para o player no bloqueio](https://www.apkmirror.com/?p=9488720) · [Configuração restrita no Android 15 (DeployGate)](https://intercom.help/deploygate/en/articles/10319085-what-should-i-do-when-allow-display-over-other-apps-is-disabled-for-android-15-devices)
+- [Controles de mídia no Android (sessão → sistema)](https://developer.android.com/media/implement/surfaces/mobile) · [Media control (AOSP)](https://source.android.com/docs/core/display/media-control) · [`DecoratedMediaCustomViewStyle` (Media3, no-op)](https://developer.android.com/reference/androidx/media3/session/MediaStyleNotificationHelper.DecoratedMediaCustomViewStyle) · [limite de atualização de notificações (commit do AOSP)](https://android.googlesource.com/platform/frameworks/base/+/c8673a8)

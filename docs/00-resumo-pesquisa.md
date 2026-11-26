@@ -45,7 +45,7 @@
 
 ## Decisões que dependem de você
 
-1. **"Barra de tarefas do celular"**: você quis dizer a notificação/barra de status, ou uma faixa animada na borda/barra de navegação (estilo Muviz)? E na tela de bloqueio prefere uma **tela de bloqueio própria** com visualizador ou um **papel de parede animado**? (Opções em [03](pesquisa/03-player-audio.md).)
+1. ✅ **"Barra de tarefas do celular" = notificação/barra de status** (decidido em 26/11/2026). O Android 13+ desenha esses controles sozinho e não deixa animar → a notificação terá o player de mídia do sistema o mais rico possível, e o visualizador animado fica no app e na tela de bloqueio ([03](pesquisa/03-player-audio.md)). ✅ Tela de bloqueio: **tela própria** (decidido em 26/11/2026; precisa da permissão "Aparecer sobre outros apps" ou da notificação de tela cheia — validar no spike S7).
 2. ~~Código aberto ou privado?~~ ✅ **Decidido em 26/11/2026: GPL-3.0-or-later** ([LICENSE](../LICENSE)).
 3. ~~Aceita o Shazam não oficial?~~ ✅ **Decidido em 26/11/2026: sim** ([ADR 0003](adr/0003-reconhecimento.md)).
 4. **Qual é o seu celular (modelo e versão do Android)?** Isso define as metas de desempenho (stems, downloads) e onde rodam os testes.
