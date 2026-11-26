@@ -40,6 +40,7 @@ No Flutter 3.50, `package:flutter/material.dart` está obsoleto: usar o pacote `
 ## Ambiente desta máquina
 
 - Ferramentas ficam em `%USERPROFILE%\develop\`: `flutter\` (3.50.1), `android-sdk\`, `pub-cache\`, `tools\yt-dlp\` (yt-dlp + Deno), `tools\quickjs\`. Android Studio em `%LOCALAPPDATA%\Programs\Android Studio` (JBR = JDK 25).
+- Repositório: https://github.com/EricDerre/SoundMix (privado por enquanto). GitHub CLI em `tools\gh\` (login feito); o git deste repositório usa o `gh` como gerenciador de credenciais (configuração local). Push só quando o usuário pedir.
 - **Antes de qualquer comando Flutter/Android/yt-dlp:** `. .\tools\dev-env.ps1` (PowerShell) ou `source tools/dev-env.sh` (Git Bash).
 - Spikes da Fase 0 ficam em `spikes/`, cada um com um `RESULTADOS.md`.
 

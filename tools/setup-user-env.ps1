@@ -21,7 +21,8 @@ $add = @(
     (Join-Path $dev 'flutter\bin'),
     (Join-Path $sdk 'platform-tools'),
     (Join-Path $sdk 'emulator'),
-    (Join-Path $dev 'tools\yt-dlp')
+    (Join-Path $dev 'tools\yt-dlp'),
+    (Join-Path $dev 'tools\gh\bin')
 )
 $atual = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ })
 $novo = @($add | Where-Object { $atual -notcontains $_ }) + $atual

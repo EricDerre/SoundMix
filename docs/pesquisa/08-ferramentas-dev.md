@@ -25,7 +25,7 @@ Alternativa ao mobile-mcp no diretório: o plugin **Android Emulator QA** (comun
 ## Não recomendados
 
 - AudioPod (separação de stems na nuvem, serviço pago), Bitrise e BrowserStack (pagos), plugins de Web Audio.
-- O MCP do GitHub falhou na conexão (autenticação incompatível) → usar o `gh` CLI quando formos publicar.
+- O MCP do GitHub falhou na conexão (autenticação incompatível). Usamos o **GitHub CLI 2.106.0** (portátil, em `%USERPROFILE%\develop\tools\gh`, login feito em 26/11/2026).
 
 ## Fontes
 

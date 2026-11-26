@@ -26,6 +26,7 @@ $add = @(
     (Join-Path $env:ANDROID_HOME 'platform-tools'),
     (Join-Path $env:ANDROID_HOME 'emulator'),
     (Join-Path $env:ANDROID_HOME 'cmdline-tools\latest\bin'),
-    (Join-Path $dev 'tools\yt-dlp')
+    (Join-Path $dev 'tools\yt-dlp'),
+    (Join-Path $dev 'tools\gh\bin')
 )
 $env:Path = (($add + ($env:Path -split ';')) | Where-Object { $_ } | Select-Object -Unique) -join ';'
