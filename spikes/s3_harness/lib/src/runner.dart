@@ -7,17 +7,20 @@ import 'engine.dart';
 import 'wav.dart';
 
 class S3Options {
-  S3Options({required this.mode, required this.media, required this.out});
+  S3Options({required this.mode, required this.media, required this.out, this.minutes = 10});
 
-  /// all | formats | gapless | eq | fft | cpu | smtc
+  /// all | formats | gapless | eq | fft | cpu | session (= smtc) | background
   final String mode;
   final String media;
 
   /// Arquivo JSON de resultado (a pasta dele recebe também os WAVs e o log).
   final String out;
+
+  /// Duração do teste de segundo plano.
+  final int minutes;
 }
 
-/// Lê `--mode=… --media=… --out=…`. Sem `--mode`, o app abre a interface.
+/// Lê `--mode=… --media=… --out=… --minutes=…`. Sem `--mode`, o app abre a interface.
 S3Options? parseS3Args(List<String> args) {
   String? get(String k) {
     for (final a in args) {
@@ -32,6 +35,7 @@ S3Options? parseS3Args(List<String> args) {
     mode: mode,
     media: get('media') ?? devTmp('s3-media'),
     out: get('out') ?? devTmp('s3-result.json'),
+    minutes: int.tryParse(get('minutes') ?? '') ?? 10,
   );
 }
 
@@ -41,7 +45,8 @@ String devTmp(String name) => '${Platform.environment['USERPROFILE'] ?? '.'}\\de
 /// Roda os testes pedidos e grava o JSON em [S3Options.out].
 Future<Map<String, Object?>> runS3(EngineAdapter e, S3Options o) async {
   final outDir = File(o.out).parent.path;
-  final logSink = File('$outDir\\s3_${e.name}_${o.mode}.log').openWrite();
+  Directory(outDir).createSync(recursive: true);
+  final logSink = File('$outDir/s3_${e.name}_${o.mode}.log').openWrite();
   void log(String m) => logSink.writeln('${DateTime.now().toIso8601String()} $m');
 
   final results = <String, Object?>{
@@ -61,7 +66,12 @@ Future<Map<String, Object?>> runS3(EngineAdapter e, S3Options o) async {
     if (want('eq')) results['eqLive'] = await _guard(() => testEqLive(e, o.media, outDir, log));
     if (want('fft')) results['fft'] = await _guard(() => testFft(e, o.media, log));
     if (o.mode == 'cpu') results['cpu'] = await _guard(() => testCpu(e, o.media, log));
-    if (o.mode == 'smtc') results['smtc'] = await _guard(() => testSmtc(e, o.media, log));
+    if (o.mode == 'smtc' || o.mode == 'session') {
+      results['session'] = await _guard(() => testSmtc(e, o.media, log));
+    }
+    if (o.mode == 'background') {
+      results['background'] = await _guard(() => testBackground(e, o.media, log, o.minutes));
+    }
   } catch (err, st) {
     results['fatal'] = '$err';
     log('FATAL $err\n$st');
@@ -105,7 +115,7 @@ Future<List<Map<String, Object?>>> testFormats(
       final reached = e.positionStream
           .firstWhere((d) => d >= const Duration(milliseconds: 300) && d < const Duration(seconds: 5))
           .timeout(const Duration(seconds: 15));
-      await e.start(['$media\\formats\\$f']);
+      await e.start(['$media/formats/$f']);
       await reached;
       r['ok'] = true;
       r['startupMs'] = sw.elapsedMilliseconds - 300;
@@ -130,7 +140,7 @@ Future<List<Map<String, Object?>>> testGapless(
   const exts = ['wav', 'flac', 'opus', 'mp3', 'm4a'];
   final out = <Map<String, Object?>>[];
   for (final ext in exts) {
-    final wavOut = '$outDir\\gapless_${e.name}_$ext.wav';
+    final wavOut = '$outDir/gapless_${e.name}_$ext.wav';
     _delete(wavOut);
     final r = <String, Object?>{'format': ext};
     try {
@@ -138,7 +148,7 @@ Future<List<Map<String, Object?>>> testGapless(
       await e.setGapless(true);
       final sw = Stopwatch()..start();
       await e.playAndWait(
-        ['$media\\gapless\\part1.$ext', '$media\\gapless\\part2.$ext'],
+        ['$media/gapless/part1.$ext', '$media/gapless/part2.$ext'],
         timeout: const Duration(seconds: 40),
       );
       r['wallMs'] = sw.elapsedMilliseconds;
@@ -163,7 +173,7 @@ Future<Map<String, Object?>> testEqLive(
     EngineAdapter e, String media, String outDir, void Function(String) log) async {
   final res = <String, Object?>{};
   for (final variant in ['baseline', 'live']) {
-    final wavOut = '$outDir\\eq_${e.name}_$variant.wav';
+    final wavOut = '$outDir/eq_${e.name}_$variant.wav';
     _delete(wavOut);
     final r = <String, Object?>{};
     Timer? t;
@@ -180,7 +190,7 @@ Future<Map<String, Object?>> testEqLive(
         });
       }
       final sw = Stopwatch()..start();
-      await e.playAndWait(['$media\\gapless\\full300.flac'], timeout: const Duration(seconds: 400));
+      await e.playAndWait(['$media/gapless/full300.flac'], timeout: const Duration(seconds: 400));
       t?.cancel();
       r['wallMs'] = sw.elapsedMilliseconds;
       r['eqUpdates'] = updates;
@@ -204,8 +214,9 @@ Future<Map<String, Object?>> testFft(EngineAdapter e, String media, void Functio
   final stream = e.fftStream;
   if (stream == null) return {'supported': false};
   final res = <String, Object?>{'supported': true};
-  // 'null' = sem dispositivo; 'wasapi-muted' = placa real com volume 0 e sessão muda.
-  for (final output in ['null', 'wasapi-muted']) {
+  // 'null' = sem dispositivo; 'device-muted' = saída real (WASAPI/AAudio) sem som;
+  // 'device-lowlat' = idem com buffer pequeno (AAudio em baixa latência no Android).
+  for (final output in ['null', 'device-muted', 'device-lowlat']) {
     await e.setOutput(output);
     for (final ms in [33, 16]) {
       final label = '${output}_${ms}ms';
@@ -225,7 +236,7 @@ Future<Map<String, Object?>> testFft(EngineAdapter e, String media, void Functio
           if (v > maxV) maxV = v;
         }
       });
-      await e.start(['$media\\formats\\fade.opus']);
+      await e.start(['$media/formats/fade.opus']);
       await Future<void>.delayed(const Duration(seconds: 5));
       await sub.cancel();
       await e.stop();
@@ -246,18 +257,35 @@ Future<Map<String, Object?>> testFft(EngineAdapter e, String media, void Functio
   return res;
 }
 
-/// 20 s tocando (com espectro assinado, se houver); a CPU é medida por fora.
+/// Tempo de CPU do próprio processo em segundos (Linux/Android via /proc;
+/// no Windows a CPU é medida por fora e isto devolve null).
+double? _cpuSeconds() {
+  final f = File('/proc/self/stat');
+  if (!f.existsSync()) return null;
+  final s = f.readAsStringSync();
+  final fields = s.substring(s.lastIndexOf(')') + 2).split(' ');
+  return (int.parse(fields[11]) + int.parse(fields[12])) / 100.0; // utime + stime (ticks de 10 ms)
+}
+
+/// 20 s tocando (com espectro assinado, se houver) na saída real sem som.
 Future<Map<String, Object?>> testCpu(EngineAdapter e, String media, void Function(String) log) async {
-  await e.setOutput('null');
+  await e.setOutput(Platform.isAndroid ? 'device-muted' : 'null');
   final sub = e.fftStream?.listen((_) {});
   final rss0 = ProcessInfo.currentRss;
   final started = DateTime.now();
-  await e.start(['$media\\formats\\fade.opus']);
+  await e.start(['$media/formats/fade.opus']);
+  await Future<void>.delayed(const Duration(seconds: 2)); // deixa estabilizar
+  final cpu0 = _cpuSeconds();
+  final sw = Stopwatch()..start();
   await Future<void>.delayed(const Duration(seconds: 20));
+  final cpu1 = _cpuSeconds();
   final r = <String, Object?>{
     'playStarted': started.toIso8601String(),
     'seconds': 20,
     'fftSubscribed': sub != null,
+    'cpuPercentOfOneCore': (cpu0 == null || cpu1 == null)
+        ? null
+        : double.parse(((cpu1 - cpu0) / (sw.elapsedMilliseconds / 1000) * 100).toStringAsFixed(1)),
     'rssStartMB': rss0 / 1048576,
     'rssEndMB': ProcessInfo.currentRss / 1048576,
     'maxRssMB': ProcessInfo.maxRss / 1048576,
@@ -268,14 +296,72 @@ Future<Map<String, Object?>> testCpu(EngineAdapter e, String media, void Functio
   return r;
 }
 
-/// Publica a sessão de mídia e toca 12 s; o SMTC é consultado por fora.
+/// Publica a sessão de mídia e toca 12 s; a sessão (SMTC no Windows,
+/// notificação de mídia no Android) é consultada por fora.
 Future<Map<String, Object?>> testSmtc(EngineAdapter e, String media, void Function(String) log) async {
-  await e.setOutput('null');
+  await e.setOutput(Platform.isAndroid ? 'device-muted' : 'null');
   final ok = await e.setMediaSession('Fade (teste SoundMix)', 'Alan Walker');
-  await e.start(['$media\\formats\\fade.opus']);
+  await e.start(['$media/formats/fade.opus']);
   await Future<void>.delayed(const Duration(seconds: 12));
   await e.stop();
   final r = <String, Object?>{'mediaSessionSet': ok};
-  log('smtc -> $r');
+  log('sessao -> $r');
+  return r;
+}
+
+/// Toca em loop com a sessão de mídia ativa por [minutes] minutos e registra
+/// a posição a cada 10 s. Por fora, a tela é apagada e o modo soneca forçado.
+/// Mede se a música parou, se o processo congelou e quanto avançou.
+Future<Map<String, Object?>> testBackground(
+    EngineAdapter e, String media, void Function(String) log, int minutes) async {
+  await e.setOutput('device-muted');
+  final ok = await e.setMediaSession('Fade (teste de segundo plano)', 'Alan Walker');
+  await e.setLoopFile(true);
+  var last = Duration.zero;
+  final sub = e.positionStream.listen((d) => last = d);
+  await e.start(['$media/formats/fade.opus']);
+  final cpu0 = _cpuSeconds();
+  final sw = Stopwatch()..start();
+  var prevPos = Duration.zero;
+  var prevT = 0;
+  var advancedMs = 0;
+  var stalls = 0;
+  var maxTickGapMs = 0;
+  final samples = <String>[];
+  while (sw.elapsed < Duration(minutes: minutes)) {
+    await Future<void>.delayed(const Duration(seconds: 10));
+    final t = sw.elapsedMilliseconds;
+    final pos = last;
+    var delta = (pos - prevPos).inMilliseconds;
+    if (delta < 0) delta += e.currentDuration.inMilliseconds; // deu a volta no loop
+    final tick = t - prevT;
+    if (tick > maxTickGapMs) maxTickGapMs = tick;
+    if (delta < tick * 0.8) stalls++;
+    advancedMs += delta;
+    prevPos = pos;
+    prevT = t;
+    final line = 't=${(t / 1000).toStringAsFixed(0)}s pos=${(pos.inMilliseconds / 1000).toStringAsFixed(1)}s '
+        'avancou=${(delta / 1000).toStringAsFixed(1)}s intervalo=${(tick / 1000).toStringAsFixed(1)}s';
+    samples.add(line);
+    log('segundo plano $line');
+  }
+  final cpu1 = _cpuSeconds();
+  final wall = sw.elapsedMilliseconds;
+  await sub.cancel();
+  await e.stop();
+  final r = <String, Object?>{
+    'mediaSessionSet': ok,
+    'minutes': minutes,
+    'wallSeconds': wall / 1000,
+    'audioAdvancedSeconds': advancedMs / 1000,
+    'audioPercentOfWall': double.parse((advancedMs / wall * 100).toStringAsFixed(1)),
+    'stalledIntervals': stalls,
+    'maxTimerGapSeconds': maxTickGapMs / 1000,
+    'cpuPercentOfOneCore': (cpu0 == null || cpu1 == null)
+        ? null
+        : double.parse(((cpu1 - cpu0) / (wall / 1000) * 100).toStringAsFixed(1)),
+    'samples': samples,
+  };
+  log('segundo plano -> ${Map.of(r)..remove('samples')}');
   return r;
 }

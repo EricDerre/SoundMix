@@ -24,6 +24,13 @@ Detalhes em [`spikes/s1-ytdlp-windows/RESULTADOS.md`](../../spikes/s1-ytdlp-wind
 - ⚠️ As tags padrão vêm erradas (data do upload, descrição gigante, sem nº de faixa, capa 16:9) → corrigido com [`yt-dlp-soundmix.conf`](../../spikes/s1-ytdlp-windows/yt-dlp-soundmix.conf); no app, as tags serão gravadas pelo SoundMix.
 - ⚠️ Custo do runtime JS por faixa: Deno ~5,5 s · **QuickJS ~11 s** · nenhum ~3,7 s (hoje ainda baixa, com aviso).
 
+## Validação no Android (spike S2, 26/11/2026)
+
+Detalhes em [`spikes/s2_ytdlp_android/RESULTADOS.md`](../../spikes/s2_ytdlp_android/RESULTADOS.md) e [ADR 0004](../adr/0004-downloader-android.md).
+- ✅ `youtubedl-android` 0.18.1 no POCO X5 5G: yt-dlp atualizado no app para 2026.11.23, QuickJS 2025-04-26 ativo, **20/20 faixas** baixadas com tags e capa 720×720.
+- ⏱️ ~21 s por faixa uma a uma; ~18,5 s por faixa em lote (álbum ou lista numa chamada).
+- ⚠️ APK arm64 de ~58–61 MB; o R8 quebra a biblioteca sem regras `-keep`.
+
 ## Windows
 
 - `yt-dlp.exe` oficial + `deno.exe` + `ffmpeg`, chamados como processo filho (`Process.start`), lendo o progresso linha a linha (`--newline`, `--progress-template`) e os metadados em JSON (`-J` / `--print`).

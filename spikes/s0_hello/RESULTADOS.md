@@ -1,6 +1,6 @@
 # Spike S0 — Ambiente e "olá mundo" (Windows + Android)
 
-**Data:** 26/11/2026 · **Status:** ✅ validado no Windows e no emulador · ⏳ falta o celular real
+**Data:** 26/11/2026 · **Status:** ✅ validado no Windows, no emulador e no celular real
 
 Projeto: app padrão do `flutter create` (`dev.soundmix.spike.s0_hello`).
 
@@ -31,6 +31,7 @@ Projeto: app padrão do `flutter create` (`dev.soundmix.spike.s0_hello`).
 | `sdkmanager --licenses` não aceitou | O PowerShell não repassa as respostas por pipe para o `.bat` | Git Bash com `yes \|` |
 | Gradle: `Unable to establish loopback connection` (`Invalid argument: connect`) | O Java não cria sockets AF_UNIX na pasta temporária virtualizada | `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=%USERPROFILE%\develop\tmp` (no `dev-env`) |
 
-## Pendente
+## Celular real — POCO X5 5G (HyperOS 1.0, Android 14), 26/11/2026
 
-- Rodar no **celular real** (depuração USB ou sem fio) — necessário para áudio, bateria e desempenho (S2/S3).
+- ✅ Instalou via ADB depois de ligar "Instalar via USB" (exige toque em "Instalar" no celular a cada instalação).
+- ✅ Abriu em 9,5 s (build de debug) e respondeu a toques simulados (exige "Depuração USB (configurações de segurança)").

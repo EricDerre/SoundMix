@@ -1,6 +1,6 @@
 # Spike S3 — Motor do player: `mpv_audio_kit` × `media_kit`
 
-**Data:** 26/11/2026 · **Status:** ✅ Windows concluído · ⏳ Android (celular real) pendente
+**Data:** 26/11/2026 · **Status:** ✅ Windows · ✅ Android (POCO X5 5G) · ⏳ bateria em 1 h
 
 ## Como foi testado
 
@@ -33,10 +33,24 @@ Observações:
 
 O **`mpv_audio_kit`** vence em tudo o que importa para o SoundMix: EQ ao vivo sem estalos, espectro a 60 quadros/s, controles de mídia do Windows e manutenção ativa, com consumo igual. O **`media_kit`** continua viável como plano B, mas exigiria implementar à mão o EQ por comando, a FFT e o SMTC. Os dois tocam tudo e fazem gapless exato nos formatos que usaremos (Opus do YouTube, FLAC, MP3).
 
-## Android (já verificado no PC)
+## Android — POCO X5 5G (HyperOS 1.0, Android 14, Snapdragon 695), 26/11/2026
 
-- ✅ O app `mpv_audio_kit` compila em release para Android (108 s). APK por arquitetura, já com a libmpv: **arm64-v8a 24,0 MB**, armeabi-v7a 21,8 MB, x86_64 25,6 MB.
+APK release arm64 com a libmpv: **24,0 MB**. Os testes rodam pela `MainActivity` com o extra `s3args`; os arquivos de entrada ficam em `Música/SoundMixTest`.
 
-## Falta (no celular)
+| Critério | Resultado |
+|---|---|
+| Formatos (Opus, WebM, M4A, FLAC, MP3) | ✅ 5/5, início em 50–97 ms |
+| Gapless WAV / FLAC / Opus / MP3 | ✅ emenda exata, idêntico ao Windows (M4A perde 42,7 ms, igual) |
+| EQ ao vivo | ✅ 186 trocas de ±6 dB; só 2 microtransientes (resíduo 0,007, quase inaudível) — limitar a ~20 atualizações/s ao arrastar o controle |
+| FFT (padrão, buffer 200 ms) | ⚠️ 12–16 quadros/s mesmo pedindo 16 ms |
+| FFT com AAudio "low-latency" + buffer 50 ms | ✅ **58,8 quadros/s** (16 ms) / 28,6 (33 ms) |
+| Notificação de mídia | ✅ cartão do HyperOS com capa, título, artista, anterior/pausar/próximo e progresso; sessão `PLAYING` |
+| **Segundo plano**: 10 min com tela apagada, cabo "desconectado" e soneca profunda forçada | ✅ **599,9 s de áudio em 600 s**, nenhuma travada, processo vivo, Dart nunca congelou (maior intervalo 10,007 s) |
+| CPU tocando | 12,2% de 1 núcleo com FFT (tela ligada); 14,0% em segundo plano |
+| Memória | ~188 MB |
 
-Segundo plano com a tela apagada por 30+ min, controles na notificação e na tela de bloqueio, saída AAudio, FFT no Android e consumo de bateria em 1 h.
+**Conclusões do Android:**
+- O motor está aprovado no celular: formatos, gapless, EQ ao vivo, notificação e — o mais importante — **segundo plano estável no HyperOS** com as configurações padrão de bateria.
+- Visualizador: usar AAudio em baixa latência só enquanto o visualizador estiver na tela (ou interpolar as barras a 60 fps a partir de ~16 quadros/s) para não gastar bateria à toa.
+- Pendente: bateria real em 1 h comparada ao Musicolet, e medir o custo de CPU do modo de baixa latência.
+- Lição do HyperOS: `adb install` exige "Instalar via USB" e um toque no celular; pastas criadas pelo `adb` em `Android/data` não são acessíveis ao app.

@@ -55,7 +55,7 @@ class MediaKitAdapter extends EngineAdapter {
       await _np.setProperty('ao-pcm-file', pcmFile);
       await _np.setProperty('ao-pcm-waveheader', 'yes');
     }
-    final muted = driver == 'wasapi-muted';
+    final muted = driver == 'device-muted';
     await _p.setVolume(muted ? 0 : 100);
     await _np.setProperty('ao', muted ? 'wasapi' : driver);
   }

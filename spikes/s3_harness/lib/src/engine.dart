@@ -40,6 +40,9 @@ abstract class EngineAdapter {
   /// Ajusta o intervalo de emissão do espectro, se suportado.
   Future<bool> setFftInterval(Duration interval) async => false;
 
+  /// Repete a faixa atual indefinidamente, se suportado.
+  Future<void> setLoopFile(bool on) async {}
+
   /// Publica título/artista nos controles de mídia do sistema, se suportado.
   Future<bool> setMediaSession(String title, String artist) async => false;
 

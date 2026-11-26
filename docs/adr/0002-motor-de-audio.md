@@ -1,6 +1,6 @@
 # ADR 0002 — Motor de áudio do player: `mpv_audio_kit`
 
-- **Status:** aceito para Windows; **pendente de validação no Android** (celular real)
+- **Status:** aceito — validado no Windows e no Android (POCO X5 5G, HyperOS 1.0/Android 14) em 26/11/2026; falta medir a bateria em 1 h
 - **Data:** 26/11/2026
 - **Validação:** [spike S3](../../spikes/s3_harness/RESULTADOS.md)
 
@@ -21,4 +21,5 @@ O player precisa tocar Opus/AAC/FLAC/MP3 com gapless, EQ ajustável ao vivo, esp
 - (+) Mesmo núcleo mpv do `media_kit`: os formatos e o gapless são equivalentes, e a troca é barata se preciso.
 - (−) Pacote pré-1.0 de um único mantenedor: fixar a versão, ler o changelog a cada atualização e manter o plano B vivo.
 - (−) Licença da libmpv embutida: LGPL (o usuário precisa poder trocar a biblioteca); a build com Rubber Band é GPL.
-- Pendente: confirmar no celular o segundo plano, a tela de bloqueio, o AAudio, a FFT e a bateria. Se falhar no Android, reabrir este ADR.
+- Android confirmado: 10 min de reprodução com tela apagada e soneca profunda forçada sem nenhuma interrupção; notificação de mídia ok; EQ ao vivo ok; FFT a ~59 quadros/s com AAudio em baixa latência (12–16 no modo padrão → ligar baixa latência só com o visualizador visível).
+- Pendente: bateria real em 1 h comparada ao Musicolet.

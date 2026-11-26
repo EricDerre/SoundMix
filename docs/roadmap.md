@@ -4,10 +4,10 @@ Cada fase só começa depois dos spikes que a destravam. Toda decisão important
 
 ## Fase 0 — Ambiente e validação ← próxima
 
-- [x] **S0** Instalar Flutter, Android Studio, SDK, NDK e emulador; `flutter doctor -v`; "olá mundo" rodando no Windows (VS 2026) e no emulador. ✅ 26/11/2026 — [resultados](../spikes/s0_hello/RESULTADOS.md). ⏳ Falta rodar no celular real.
+- [x] **S0** Instalar Flutter, Android Studio, SDK, NDK e emulador; `flutter doctor -v`; "olá mundo" rodando no Windows (VS 2026), no emulador e no celular real (POCO X5 5G). ✅ 26/11/2026 — [resultados](../spikes/s0_hello/RESULTADOS.md).
 - [x] **S1** Downloader no Windows (yt-dlp + Deno): uma faixa e uma playlist do YT Music. ✅ 26/11/2026 — [resultados](../spikes/s1-ytdlp-windows/RESULTADOS.md), [ADR 0001](adr/0001-downloader-windows.md)
-- [ ] **S2** Downloader no Android (`youtubedl-android` 0.18.1 + QuickJS) no seu celular.
-- [ ] **S3** Motor do player: `mpv_audio_kit` × `media_kit` no Android e no Windows. ✅ Windows 26/11/2026 — [resultados](../spikes/s3_harness/RESULTADOS.md), [ADR 0002](adr/0002-motor-de-audio.md) (vence o `mpv_audio_kit`). ⏳ Falta o Android no celular.
+- [x] **S2** Downloader no Android (`youtubedl-android` 0.18.1 + QuickJS) no seu celular. ✅ 26/11/2026 — 20/20 faixas, ~18–21 s por faixa — [resultados](../spikes/s2_ytdlp_android/RESULTADOS.md), [ADR 0004](adr/0004-downloader-android.md)
+- [x] **S3** Motor do player: `mpv_audio_kit` × `media_kit` no Android e no Windows. ✅ 26/11/2026 — [resultados](../spikes/s3_harness/RESULTADOS.md), [ADR 0002](adr/0002-motor-de-audio.md): vence o `mpv_audio_kit`; no celular, segundo plano com tela apagada e soneca forçada sem falhas. ⏳ Bateria em 1 h.
 - [x] **S4** Assinatura do Shazam em Dart. ✅ 26/11/2026 com 19 trechos degradados artificialmente — [resultados](../spikes/s4_shazam/RESULTADOS.md), [ADR 0003](adr/0003-reconhecimento.md). ⏳ Falta gravação real de microfone.
 - [ ] **S7** Tela de bloqueio própria no seu celular: abrir o player por cima do bloqueio quando a tela apaga com música tocando — testar a permissão "Aparecer sobre outros apps" (com "Permitir configurações restritas") e a notificação de tela cheia.
 - [ ] ADRs: motor de áudio, estratégia do downloader no Android, reconhecimento.

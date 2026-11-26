@@ -59,6 +59,10 @@ URL de álbum do YT Music (`music.youtube.com/browse/MPREb_…`) é redirecionad
 | QuickJS-NG 0.18.0 | **10,5–11,7 s** | ~6 s a mais por faixa, num Ryzen 7 5800H |
 | Nenhum | 3,4–4,0 s | aviso de "obsoleto"; hoje o formato 251 ainda baixou a 15 MiB/s |
 
+### 7. Correções posteriores (26/11/2026, depois do S2)
+- A configuração precisa começar com `# coding: utf-8`: sem isso, o yt-dlp no Windows lê o arquivo em cp1252 e falha nos comentários com acentos.
+- Nº da faixa: `%(playlist_index|)s` deixa o campo vazio em faixas avulsas (antes gravava `NA`).
+
 ## Conclusões (vão para o ADR do downloader)
 
 1. **Windows: validado.** `yt-dlp.exe` + `deno.exe` lado a lado + FFmpeg funcionam de ponta a ponta.

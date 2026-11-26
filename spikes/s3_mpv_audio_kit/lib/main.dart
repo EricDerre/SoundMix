@@ -51,17 +51,44 @@ class MpvAudioKitAdapter extends EngineAdapter {
       await _p.setRawProperty('ao-pcm-file', pcmFile);
       await _p.setRawProperty('ao-pcm-waveheader', 'yes');
     }
-    if (driver == 'wasapi-muted') {
-      // Placa real, mas sem som: volume 0 e sessão de áudio do app muda.
+    final lowLatency = driver == 'device-lowlat';
+    // Modo de baixa latência: buffer pequeno (e AAudio "low-latency" no Android)
+    // para ver se o espectro sai mais vezes por segundo.
+    await _p.setAudioBuffer(Duration(milliseconds: lowLatency ? 50 : 200));
+    if (Platform.isAndroid) {
+      await _tryRaw('aaudio-performance-mode', lowLatency ? 'low-latency' : 'none');
+    }
+    if (driver == 'device-muted' || lowLatency) {
+      // Saída real (WASAPI no Windows, AAudio no Android), mas sem som:
+      // volume 0 e, onde o driver deixar, a sessão de áudio do app muda.
       await _p.setVolume(0);
-      await _p.setSystemMute(true);
-      await _p.setAudioDriver('wasapi');
+      await _trySystemMute(true);
+      await _p.setAudioDriver(Platform.isAndroid ? 'aaudio' : 'wasapi');
     } else {
       await _p.setVolume(100);
-      await _p.setSystemMute(false);
+      await _trySystemMute(false);
       await _p.setAudioDriver(driver);
     }
   }
+
+  Future<void> _tryRaw(String name, String value) async {
+    try {
+      await _p.setRawProperty(name, value);
+    } catch (err) {
+      _errors.add('$name=$value não aceito: $err');
+    }
+  }
+
+  Future<void> _trySystemMute(bool on) async {
+    try {
+      await _p.setSystemMute(on);
+    } catch (err) {
+      _errors.add('setSystemMute($on) não suportado: $err');
+    }
+  }
+
+  @override
+  Future<void> setLoopFile(bool on) => _p.setLoop(on ? Loop.file : Loop.off);
 
   @override
   Future<void> setGapless(bool on) => _p.setGapless(on ? Gapless.yes : Gapless.no);
@@ -168,7 +195,9 @@ class _DemoPageState extends State<DemoPage> {
   @override
   void initState() {
     super.initState();
-    final dir = Directory(devTmp('s3-media'));
+    final dir = Directory(Platform.isAndroid
+        ? '/storage/emulated/0/Android/data/dev.soundmix.spike.s3_mpv_audio_kit/files/s3-media'
+        : devTmp('s3-media'));
     if (dir.existsSync()) {
       final audio = RegExp(r'\.(opus|webm|m4a|flac|mp3)$');
       _files.addAll(dir
