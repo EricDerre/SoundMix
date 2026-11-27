@@ -1,0 +1,90 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Spike S8 — esquema da biblioteca (rascunho do banco v1 do app).
+
+CREATE TABLE tracks (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  path TEXT NOT NULL UNIQUE,
+  folder TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  modified_ms INTEGER NOT NULL,
+  format TEXT NOT NULL,
+  title TEXT NOT NULL,
+  artist TEXT,
+  album TEXT,
+  album_artist TEXT,
+  genre TEXT,
+  year INTEGER,
+  track_no INTEGER,
+  disc_no INTEGER,
+  duration_ms INTEGER,
+  bitrate INTEGER,
+  sample_rate INTEGER,
+  has_cover BOOLEAN NOT NULL DEFAULT FALSE,
+  has_lyrics BOOLEAN NOT NULL DEFAULT FALSE,
+  -- Chaves de ordenação: minúsculas e sem acentos, calculadas no Dart
+  -- (o NOCASE do SQLite só entende A–Z).
+  sort_title TEXT NOT NULL,
+  sort_artist TEXT NOT NULL,
+  sort_album TEXT NOT NULL
+);
+
+CREATE INDEX tracks_by_title ON tracks (sort_title);
+CREATE INDEX tracks_by_album ON tracks (sort_album, disc_no, track_no);
+CREATE INDEX tracks_by_artist ON tracks (sort_artist);
+CREATE INDEX tracks_by_folder ON tracks (folder);
+
+-- Busca: índice FTS5 sobre a própria tabela (sem duplicar o texto), que ignora
+-- acentos ("joao" acha "João") e maiúsculas.
+CREATE VIRTUAL TABLE tracks_fts USING fts5 (
+  title, artist, album,
+  content = 'tracks',
+  content_rowid = 'id',
+  tokenize = 'unicode61 remove_diacritics 2'
+);
+
+CREATE TRIGGER tracks_fts_insert AFTER INSERT ON tracks BEGIN
+  INSERT INTO tracks_fts (rowid, title, artist, album)
+    VALUES (new.id, new.title, new.artist, new.album);
+END;
+
+CREATE TRIGGER tracks_fts_delete AFTER DELETE ON tracks BEGIN
+  INSERT INTO tracks_fts (tracks_fts, rowid, title, artist, album)
+    VALUES ('delete', old.id, old.title, old.artist, old.album);
+END;
+
+CREATE TRIGGER tracks_fts_update AFTER UPDATE ON tracks BEGIN
+  INSERT INTO tracks_fts (tracks_fts, rowid, title, artist, album)
+    VALUES ('delete', old.id, old.title, old.artist, old.album);
+  INSERT INTO tracks_fts (rowid, title, artist, album)
+    VALUES (new.id, new.title, new.artist, new.album);
+END;
+
+allTracks: SELECT * FROM tracks ORDER BY sort_title, id;
+
+albumList: SELECT sort_album, MIN(album) AS album,
+    COALESCE(MIN(album_artist), MIN(artist)) AS artist,
+    COUNT(*) AS tracks, MAX(year) AS year
+  FROM tracks
+  GROUP BY sort_album, COALESCE(album_artist, '')
+  ORDER BY sort_album;
+
+albumTracks: SELECT * FROM tracks WHERE sort_album = :sortAlbum
+  ORDER BY disc_no, track_no, sort_title;
+
+artistList: SELECT sort_artist, MIN(artist) AS artist, COUNT(*) AS tracks,
+    COUNT(DISTINCT sort_album) AS albums
+  FROM tracks
+  GROUP BY sort_artist
+  ORDER BY sort_artist;
+
+folderList: SELECT folder, COUNT(*) AS tracks FROM tracks GROUP BY folder ORDER BY folder;
+
+searchTracks: SELECT t.* FROM tracks_fts
+  INNER JOIN tracks t ON t.id = tracks_fts.rowid
+  WHERE tracks_fts MATCH :query
+  ORDER BY rank
+  LIMIT :limit;
+
+countSearch: SELECT COUNT(*) FROM tracks_fts WHERE tracks_fts MATCH :query;
+
+countTracks: SELECT COUNT(*) FROM tracks;

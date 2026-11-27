@@ -28,7 +28,13 @@ Notificação e tela de bloqueio: o player de mídia do sistema, alimentado pela
 
 Reconhecimento: assinatura do Shazam em Dart, portada do SongRec (ADR 0003; código GPL-3.0), atrás da interface `Recognizer`, com fila offline e respeito ao limite de requisições.
 
-A validar (ver roadmap): `flutter_soloud` + Signalsmith Stretch (Studio), `drift` (banco), Riverpod (estado), `bonsoir` + `shelf` (sincronização), ONNX Runtime (stems e batidas).
+Biblioteca (ADR 0006):
+- banco `drift` com o SQLite que o pacote `sqlite3` empacota, e FTS5 para a busca sem acentos;
+- estado com Riverpod 3, sem geração de código;
+- tags com o `audio_metadata_reader`, atrás da interface `TagReader`;
+- músicas pelo MediaStore no Android e por pastas no Windows.
+
+A validar (ver roadmap): `flutter_soloud` + Signalsmith Stretch (Studio), `bonsoir` + `shelf` (sincronização), ONNX Runtime (stems e batidas).
 
 No Flutter 3.50, `package:flutter/material.dart` está obsoleto: usar o pacote `material_ui` (`package:material_ui/material_ui.dart`) no código novo.
 
@@ -76,3 +82,13 @@ No Flutter 3.50, `package:flutter/material.dart` está obsoleto: usar o pacote `
 - O pedido de "Instalar via USB" no celular expira sozinho em ~15 s sem toque ("Install canceled by user"): só instalar com o usuário segurando o celular. O celular tem bloqueio seguro (PIN/digital): testes que apagam a tela precisam que o usuário desbloqueie entre os ciclos.
 - Separação de stems é pesada (modelos de 136–300 MB, ~2 GB de RAM): PC por padrão; modelos baixados sob demanda.
 - "Melhor qualidade" = fluxo original (Opus/AAC) remuxado, nunca recodificado para MP3.
+- **Rolagem no Android: medir com toques de verdade** (`adb shell input swipe`).
+  - A rolagem automática (`animateTo`) não dispara a aceleração do processador ao tocar ("touch boost") e sai 4–6× mais lenta.
+  - O app Flutter fica a 60 Hz no HyperOS.
+  - Em listas longas, usar uma linha própria leve: no POCO X5, o `ListTile` levou ~16 ms por quadro só para desenhar.
+- **`audio_metadata_reader` 1.8.1:**
+  - usar o `readAllMetadata` e mapear cada formato, porque o `readMetadata` põe o TPE2 do MP3 (artista do álbum) como artista;
+  - um número inválido numa tag Vorbis (ex.: `TRACKNUMBER=NA`) faz o arquivo inteiro falhar;
+  - não lê o `aART` do M4A;
+  - o gravador não grava Ogg/Opus/WebM, e não avisa.
+- O `path_provider_android` usa o plugin `jni`: o primeiro build Android instala sozinho o CMake 3.22.1 no SDK.

@@ -2,7 +2,7 @@
 
 Cada fase só começa depois dos spikes que a destravam. Toda decisão importante vira um ADR em `docs/adr/`.
 
-## Fase 0 — Ambiente e validação ← próxima
+## Fase 0 — Ambiente e validação ✅
 
 - [x] **S0** Instalar Flutter, Android Studio, SDK, NDK e emulador; `flutter doctor -v`; "olá mundo" rodando no Windows (VS 2026), no emulador e no celular real (POCO X5 5G). ✅ 26/11/2026 — [resultados](../spikes/s0_hello/RESULTADOS.md).
 - [x] **S1** Downloader no Windows (yt-dlp + Deno): uma faixa e uma playlist do YT Music. ✅ 26/11/2026 — [resultados](../spikes/s1-ytdlp-windows/RESULTADOS.md), [ADR 0001](adr/0001-downloader-windows.md)
@@ -12,9 +12,45 @@ Cada fase só começa depois dos spikes que a destravam. Toda decisão important
 - [x] **S7** Tela de bloqueio própria: abrir o player por cima do bloqueio quando a tela apaga com música tocando. ✅ 27/11/2026 — [resultados](../spikes/s7_lockscreen/RESULTADOS.md), [ADR 0005](adr/0005-tela-de-bloqueio.md): funciona no emulador Android 16 e no celular, até em Flutter a 60 quadros/s, mas no Xiaomi exige 2 ou 3 permissões. **Decisão:** visualizador só no app; no bloqueio, os controles de mídia do sistema.
 - [x] ADRs: [0002 motor de áudio](adr/0002-motor-de-audio.md), [0004 downloader no Android](adr/0004-downloader-android.md), [0003 reconhecimento](adr/0003-reconhecimento.md), [0005 tela de bloqueio](adr/0005-tela-de-bloqueio.md).
 
-## Fase 1 — Fundação + player offline (estilo Musicolet)
+## Fase 1 — Fundação + player offline (estilo Musicolet) ← atual
 
 Estrutura do projeto, banco (`drift`), leitura da biblioteca (MediaStore no Android, pastas no Windows), filas, reprodução em segundo plano (AAudio em economia de energia, sem atualizações de posição com a tela apagada, buffer de áudio maior, app quieto quando pausado; medir por thread contra o Musicolet), notificação e controles padrão na tela de bloqueio, SMTC no Windows, temas e layouts, mini-player, letras (LRC + LRCLIB), timer, EQ com presets, ReplayGain, visualizador dentro do app.
+
+Etapas (começada em 27/11/2026):
+
+1. [x] **S8 — biblioteca e banco** (validação). Testes no PC e no celular:
+   - tags lidas em Dart puro (`audio_metadata_reader`, MIT) nos formatos da biblioteca;
+   - `drift` (SQLite) com 20 mil faixas e busca que ignora acentos;
+   - lista grande na tela com Riverpod;
+   - lista de músicas do MediaStore no Android.
+
+   ✅ 27/11/2026, no PC e no celular, com a biblioteca real do celular — [resultados](../spikes/s8_library/RESULTADOS.md), [ADR 0006](adr/0006-biblioteca-banco-tags.md).
+   - No celular: busca sem acento em até 14 ms com 20 mil faixas; MediaStore em 33 ms.
+   - Tags: 31 ms por arquivo na primeira leitura e 2,6 ms depois. 2,2% dos arquivos falharam, e esses entram com o MediaStore como reserva.
+   - Lista: lisa a 60 Hz com uma linha leve própria; o `ListTile` padrão perdia quadros.
+2. [ ] **Esqueleto do app** na raiz do repositório:
+   - `lib/core` e `lib/features`;
+   - a interface `AudioEngine` com o `mpv_audio_kit`;
+   - banco v1 e configurações;
+   - identificador `io.github.ericderre.soundmix`.
+3. [ ] **Biblioteca:** varredura incremental (MediaStore no Android, pastas no Windows), capas em cache, abas (Músicas, Álbuns, Artistas, Pastas, Gêneros) e busca.
+4. [ ] **Player e filas:**
+   - filas estilo Musicolet e gapless;
+   - retomar de onde parou, aleatório e repetir;
+   - mini-player e tela do player;
+   - controles do sistema: notificação, tela de bloqueio e SMTC. O `mpv_audio_kit` já traz a sessão de mídia (Media3 no Android).
+   - botões do fone.
+5. [ ] **Bateria:**
+   - posição só com o app visível. Hoje o `mpv_audio_kit` manda a posição até 30 vezes por segundo mesmo sem ninguém ouvindo, e é isso que acorda o Flutter/Dart com a tela apagada;
+   - buffer de áudio maior;
+   - app quieto quando pausado;
+   - medir de novo por thread contra o Musicolet.
+6. [ ] **Som:**
+   - EQ com presets;
+   - ReplayGain: o `mpv_audio_kit` já aplica o das tags;
+   - timer de desligamento.
+7. [ ] **Letras:** LRC embutida ou ao lado do arquivo, e LRCLIB (online, opcional).
+8. [ ] **Aparência:** temas (claro, escuro, AMOLED, cor da capa), layouts do player, visualizador no app e layout de desktop no Windows.
 
 ## Fase 1b — Notificação e tela de bloqueio
 
