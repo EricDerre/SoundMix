@@ -43,7 +43,7 @@ Detalhes em [`spikes/s3_harness/RESULTADOS.md`](../../spikes/s3_harness/RESULTAD
 - Desde o **Android 13** os controles de mídia da barra de notificação, das configurações rápidas e da tela de bloqueio são desenhados pelo **sistema** a partir da sessão de mídia (`MediaSession`/`PlaybackState`); o layout próprio de notificação de mídia (`DecoratedMediaCustomViewStyle`) foi descontinuado e no Media3 é "no-op".
 - O sistema limita a taxa de atualização de notificações por app (5 a 50 por segundo, conforme a versão) e descarta o excesso → animação travada e gasto de bateria.
 
-**Plano:** na notificação, usar o player de mídia do sistema **o mais rico possível**: capa (que vira o fundo do cartão no Android 13+), cores da capa, título/artista/álbum, botões extras (favoritar, repetir, aleatório, ±10 s) e a barra de progresso ondulada animada que o próprio Android desenha enquanto toca. O **visualizador animado de verdade** fica no app, na tela de bloqueio própria e/ou no papel de parede animado (opções abaixo).
+**Plano:** na notificação, usar o player de mídia do sistema **o mais rico possível**: capa (que vira o fundo do cartão no Android 13+), cores da capa, título/artista/álbum, botões extras (favoritar, repetir, aleatório, ±10 s) e a barra de progresso ondulada animada que o próprio Android desenha enquanto toca. O **visualizador animado de verdade** fica **só no app** (decidido em 27/11/2026, depois do spike S7). A tela de bloqueio própria e o papel de parede animado (abaixo) ficaram como opções futuras.
 
 **Tela de bloqueio — três caminhos (podem coexistir):**
 
@@ -55,13 +55,19 @@ Detalhes em [`spikes/s3_harness/RESULTADOS.md`](../../spikes/s3_harness/RESULTAD
 
 A API `Visualizer` do Android exigiria permissão de gravar áudio; usando a FFT do nosso motor, isso não é necessário.
 
-**Decisão (26/11/2026): opção A, tela de bloqueio própria.** Como fazer funcionar no Android atual:
+**Decisão de 26/11/2026 (substituída em 27/11/2026, ver abaixo): opção A, tela de bloqueio própria.** Como fazer funcionar no Android atual:
 - **Restrição:** desde o Android 10, app em segundo plano não abre telas sozinho. A tela precisa abrir quando a tela do celular apaga com música tocando (receptor de `SCREEN_OFF` no serviço de reprodução), e isso exige uma exceção.
 - **Caminho 1 — permissão "Aparecer sobre outros apps"** (`SYSTEM_ALERT_WINDOW`), o mesmo que o Poweramp usa para o player no bloqueio. No Android 15, para apps instalados fora da Play Store, ela virou "configuração restrita": o usuário toca em ⋮ → "Permitir configurações restritas" nas informações do app e depois liga a permissão. O app guia esses passos.
 - **Caminho 2 — notificação de tela cheia** (`USE_FULL_SCREEN_INTENT`, a mesma dos alarmes): no Android 14 vem liberada por padrão e só a Play Store a revoga; o app confere com `canUseFullScreenIntent()` e, se preciso, abre o ajuste "Notificações em tela cheia".
 - **Sem nenhuma das duas:** a tela só aparece se o SoundMix estava aberto na hora de bloquear (`setShowWhenLocked`).
 - **Segurança:** a tela fica *sobre* o bloqueio sem desbloquear o aparelho; para sair para o sistema, pede a senha/biometria (`requestDismissKeyguard`).
 - Validar no celular real: **spike S7**.
+
+**Spike S7 e nova decisão (27/11/2026):** o S7 validou a tela própria no emulador (Android 16) e no celular (HyperOS 1.0). Ela funciona, inclusive em Flutter a 60 quadros/s, mas:
+- a notificação de tela cheia só pode ser disparada ao **acender** a tela (disparada ao apagar, ela acende a tela de novo) e tem ~0,4 s de atraso;
+- no Xiaomi, exige 3 permissões pelo caminho instantâneo ou 2 pela notificação de tela cheia.
+
+**Decisão:** o visualizador fica só no app, e o bloqueio usa os controles de mídia do sistema ([ADR 0005](../adr/0005-tela-de-bloqueio.md), [resultados](../../spikes/s7_lockscreen/RESULTADOS.md)). A tela própria fica documentada como opção futura.
 
 **Windows:** mini-player "sempre no topo" com visualizador, controles na miniatura da barra de tarefas e no painel de mídia do Windows (SMTC).
 

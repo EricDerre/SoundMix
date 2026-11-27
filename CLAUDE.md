@@ -22,7 +22,9 @@ Antes de mexer em qualquer área, ler o resumo [docs/00-resumo-pesquisa.md](docs
 
 Decidido: Flutter (stable ~3.50 / Dart ~3.14) para Android (minSdk 24) e Windows 10+; yt-dlp com runtime JS (Deno no Windows; QuickJS no Android via `youtubedl-android`).
 
-Motor do player: `mpv_audio_kit` (ADR 0002 — validado no Windows, falta o Android), atrás da interface `AudioEngine`.
+Motor do player: `mpv_audio_kit` (ADR 0002 — validado no Windows e no Android), atrás da interface `AudioEngine`.
+
+Notificação e tela de bloqueio: o player de mídia do sistema, alimentado pela sessão de mídia, sem permissões extras. O visualizador animado fica só dentro do app (ADR 0005). A tela de bloqueio própria foi validada no spike S7 e fica como opção futura.
 
 Reconhecimento: assinatura do Shazam em Dart, portada do SongRec (ADR 0003; código GPL-3.0), atrás da interface `Recognizer`, com fila offline e respeito ao limite de requisições.
 
@@ -53,12 +55,19 @@ No Flutter 3.50, `package:flutter/material.dart` está obsoleto: usar o pacote `
 - **Celular de teste:** POCO X5 5G (Xiaomi, HyperOS 1.0, Android 14, Snapdragon 695, 8 GB, arm64). `adb install` exige "Instalar via USB" nas opções do desenvolvedor e um toque em "Instalar" no celular a cada instalação; toques simulados (`input`) exigem "Depuração USB (configurações de segurança)".
 - No Android, pastas criadas pelo `adb` dentro de `Android/data/<pacote>` pertencem ao "shell" e o app não consegue acessá-las: deixar o app criar a pasta (`getExternalFilesDir`) e colocar os arquivos de entrada em `Música/` (com `READ_MEDIA_AUDIO`/`READ_MEDIA_VIDEO`).
 - O Flutter ignora `dart_entrypoint_args` vindos de intents externas (`isIntentSelfSent`): nos spikes, a `MainActivity` lê o extra `s3args` (`am start ... --es s3args "--mode=all ..."`).
-- No Git Bash, `adb shell` com caminhos `/storage/...` precisa de `MSYS_NO_PATHCONV=1`; programas Windows (Python) então precisam de caminhos via `cygpath -w`. Para copiar arquivos com espaço no nome, use `adb exec-out "cat '<caminho>'" > arquivo`. `python -I` ignora `PYTHONIOENCODING`: use `sys.stdout.reconfigure(encoding='utf-8')`.
+- No Git Bash, `adb shell` com caminhos `/storage/...` precisa de `MSYS_NO_PATHCONV=1`; programas Windows (Python, e o próprio `adb install`/`adb push` com arquivos locais) então precisam de caminhos via `cygpath -w`. Para copiar arquivos com espaço no nome, use `adb exec-out "cat '<caminho>'" > arquivo`. `python -I` ignora `PYTHONIOENCODING`: use `sys.stdout.reconfigure(encoding='utf-8')`.
 - **youtubedl-android:** exige `packaging.jniLibs.useLegacyPackaging = true`, permissão `INTERNET` no manifesto principal e regras `-keep` do R8 para `com.yausername.**` e Jackson (sem elas, o release falha com `ExceptionInInitializerError`).
 - Configurações do yt-dlp com acentos precisam de `# coding: utf-8` na primeira linha (no Windows ele lê em cp1252).
 - Celular bloqueado = instalação pelo adb cancelada ("Install canceled by user"): o usuário precisa estar com o celular desbloqueado para tocar em "Instalar".
 - O Java 8 está no PATH: o Gradle precisa de JDK 17+ (o `dev-env` aponta `JAVA_HOME` para o JBR do Android Studio).
 - O yt-dlp precisa de runtime JS para o YouTube (Deno/QuickJS); sem ele os formatos somem ou o download é estrangulado.
-- A notificação de mídia do Android não anima visualizador. Visualizador fora do app exige tela de bloqueio própria, papel de parede animado ou sobreposição.
+- A notificação de mídia do Android não anima visualizador. Visualizador fora do app exigiria tela de bloqueio própria, papel de parede animado ou sobreposição (decidido: só no app, ADR 0005).
+- **HyperOS:** em apps instalados fora da loja, vêm negados por padrão:
+  - "Aparecer sobre outros apps";
+  - a notificação de tela cheia;
+  - as permissões próprias da Xiaomi `MIUIOP(10020)` ("Mostrar na tela de bloqueio") e `MIUIOP(10021)` ("Abrir novas janelas em segundo plano").
+
+  Para testar, o adb muda as permissões da Xiaomi com `appops set <pacote> 10020 allow`.
+- O pedido de "Instalar via USB" no celular expira sozinho em ~15 s sem toque ("Install canceled by user"): só instalar com o usuário segurando o celular. O celular tem bloqueio seguro (PIN/digital): testes que apagam a tela precisam que o usuário desbloqueie entre os ciclos.
 - Separação de stems é pesada (modelos de 136–300 MB, ~2 GB de RAM): PC por padrão; modelos baixados sob demanda.
 - "Melhor qualidade" = fluxo original (Opus/AAC) remuxado, nunca recodificado para MP3.

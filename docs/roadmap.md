@@ -9,16 +9,16 @@ Cada fase só começa depois dos spikes que a destravam. Toda decisão important
 - [x] **S2** Downloader no Android (`youtubedl-android` 0.18.1 + QuickJS) no seu celular. ✅ 26/11/2026 — 20/20 faixas, ~18–21 s por faixa — [resultados](../spikes/s2_ytdlp_android/RESULTADOS.md), [ADR 0004](adr/0004-downloader-android.md)
 - [x] **S3** Motor do player: `mpv_audio_kit` × `media_kit` no Android e no Windows. ✅ 26/11/2026 — [resultados](../spikes/s3_harness/RESULTADOS.md), [ADR 0002](adr/0002-motor-de-audio.md): vence o `mpv_audio_kit`; no celular, segundo plano com tela apagada e soneca forçada sem falhas. ⏳ Bateria em 1 h.
 - [x] **S4** Assinatura do Shazam em Dart. ✅ 26/11/2026 com 19 trechos degradados artificialmente — [resultados](../spikes/s4_shazam/RESULTADOS.md), [ADR 0003](adr/0003-reconhecimento.md). ⏳ Falta gravação real de microfone.
-- [ ] **S7** Tela de bloqueio própria no seu celular: abrir o player por cima do bloqueio quando a tela apaga com música tocando — testar a permissão "Aparecer sobre outros apps" (com "Permitir configurações restritas") e a notificação de tela cheia.
-- [ ] ADRs: motor de áudio, estratégia do downloader no Android, reconhecimento.
+- [x] **S7** Tela de bloqueio própria: abrir o player por cima do bloqueio quando a tela apaga com música tocando. ✅ 27/11/2026 — [resultados](../spikes/s7_lockscreen/RESULTADOS.md), [ADR 0005](adr/0005-tela-de-bloqueio.md): funciona no emulador Android 16 e no celular, até em Flutter a 60 quadros/s, mas no Xiaomi exige 2 ou 3 permissões. **Decisão:** visualizador só no app; no bloqueio, os controles de mídia do sistema.
+- [x] ADRs: [0002 motor de áudio](adr/0002-motor-de-audio.md), [0004 downloader no Android](adr/0004-downloader-android.md), [0003 reconhecimento](adr/0003-reconhecimento.md), [0005 tela de bloqueio](adr/0005-tela-de-bloqueio.md).
 
 ## Fase 1 — Fundação + player offline (estilo Musicolet)
 
 Estrutura do projeto, banco (`drift`), leitura da biblioteca (MediaStore no Android, pastas no Windows), filas, reprodução em segundo plano, notificação e controles padrão na tela de bloqueio, SMTC no Windows, temas e layouts, mini-player, letras (LRC + LRCLIB), timer, EQ com presets, ReplayGain, visualizador dentro do app.
 
-## Fase 1b — Visualizador fora do app
+## Fase 1b — Notificação e tela de bloqueio
 
-Notificação/barra de status: player de mídia do sistema caprichado (capa, cores, botões extras, barra ondulada nativa) — o Android 13+ não permite animar um visualizador ali. Visualizador animado na **tela de bloqueio própria** do SoundMix (decidido; depende do spike S7).
+O player de mídia do sistema, o mais completo possível: capa, cores, botões extras (favoritar, repetir, aleatório, ±10 s) e a barra de progresso ondulada nativa. É o mesmo na notificação, nas configurações rápidas e na tela de bloqueio, sem permissões extras. O visualizador animado fica **só dentro do app** (decidido em 27/11/2026). A tela de bloqueio própria foi validada no S7 e fica como opção futura ([ADR 0005](adr/0005-tela-de-bloqueio.md)).
 
 ## Fase 2 — Downloader + gestão da biblioteca
 

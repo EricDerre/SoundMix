@@ -45,7 +45,7 @@
 
 ## Decisões que dependem de você
 
-1. ✅ **"Barra de tarefas do celular" = notificação/barra de status** (decidido em 26/11/2026). O Android 13+ desenha esses controles sozinho e não deixa animar → a notificação terá o player de mídia do sistema o mais rico possível, e o visualizador animado fica no app e na tela de bloqueio ([03](pesquisa/03-player-audio.md)). ✅ Tela de bloqueio: **tela própria** (decidido em 26/11/2026; precisa da permissão "Aparecer sobre outros apps" ou da notificação de tela cheia — validar no spike S7).
+1. ✅ **"Barra de tarefas do celular" = notificação/barra de status** (decidido em 26/11/2026). O Android 13+ desenha esses controles sozinho e não deixa animar → a notificação terá o player de mídia do sistema o mais rico possível ([03](pesquisa/03-player-audio.md)). ✅ **Visualizador só no app; no bloqueio, os controles de mídia do sistema** (decidido em 27/11/2026, depois do spike S7). A tela de bloqueio própria funcionou, mas no Xiaomi exige 2 ou 3 permissões, então fica como opção futura ([ADR 0005](adr/0005-tela-de-bloqueio.md)).
 2. ~~Código aberto ou privado?~~ ✅ **Decidido em 26/11/2026: GPL-3.0-or-later** ([LICENSE](../LICENSE)).
 3. ~~Aceita o Shazam não oficial?~~ ✅ **Decidido em 26/11/2026: sim** ([ADR 0003](adr/0003-reconhecimento.md)).
 4. **Qual é o seu celular (modelo e versão do Android)?** Isso define as metas de desempenho (stems, downloads) e onde rodam os testes.
