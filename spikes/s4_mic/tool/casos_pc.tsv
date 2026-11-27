@@ -1,0 +1,7 @@
+# PC grava, celular toca. Colunas (separadas por TAB):
+# id	arquivo (em Música/SoundMixTest no celular)	inicio_s	titulo_esperado
+pc_heart	bateria/02_heart.opus	60	Heart over Mind
+pc_invincible	bateria/04_invincible.webm	120	Invincible
+pc_welcome	bateria/01_welcome.opus	40	Welcome to Walkerworld
+pc_spectre	bateria/07_spectre.opus	80	Spectre 2.0
+pc_onon	bateria/05_onon.opus	60	On & On

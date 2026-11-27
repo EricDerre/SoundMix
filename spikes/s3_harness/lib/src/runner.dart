@@ -7,17 +7,26 @@ import 'engine.dart';
 import 'wav.dart';
 
 class S3Options {
-  S3Options({required this.mode, required this.media, required this.out, this.minutes = 10});
+  S3Options({
+    required this.mode,
+    required this.media,
+    required this.out,
+    this.minutes = 10,
+    this.output = 'normal',
+  });
 
-  /// all | formats | gapless | eq | fft | cpu | session (= smtc) | background
+  /// all | formats | gapless | eq | fft | cpu | session (= smtc) | background | battery
   final String mode;
   final String media;
 
   /// Arquivo JSON de resultado (a pasta dele recebe também os WAVs e o log).
   final String out;
 
-  /// Duração do teste de segundo plano.
+  /// Duração do teste de segundo plano ou de bateria.
   final int minutes;
+
+  /// Saída no teste de bateria: normal | powersave (AAudio em economia de energia).
+  final String output;
 }
 
 /// Lê `--mode=… --media=… --out=… --minutes=…`. Sem `--mode`, o app abre a interface.
@@ -36,6 +45,7 @@ S3Options? parseS3Args(List<String> args) {
     media: get('media') ?? devTmp('s3-media'),
     out: get('out') ?? devTmp('s3-result.json'),
     minutes: int.tryParse(get('minutes') ?? '') ?? 10,
+    output: get('output') ?? 'normal',
   );
 }
 
@@ -68,6 +78,9 @@ Future<Map<String, Object?>> runS3(EngineAdapter e, S3Options o) async {
     if (o.mode == 'cpu') results['cpu'] = await _guard(() => testCpu(e, o.media, log));
     if (o.mode == 'smtc' || o.mode == 'session') {
       results['session'] = await _guard(() => testSmtc(e, o.media, log));
+    }
+    if (o.mode == 'battery') {
+      results['battery'] = await _guard(() => testBattery(e, o.media, o.output, log, o.minutes));
     }
     if (o.mode == 'background') {
       results['background'] = await _guard(() => testBackground(e, o.media, log, o.minutes));
@@ -363,5 +376,65 @@ Future<Map<String, Object?>> testBackground(
     'samples': samples,
   };
   log('segundo plano -> ${Map.of(r)..remove('samples')}');
+  return r;
+}
+
+/// Teste de bateria (comparação com o Musicolet): toca a pasta `<media>/bateria` em
+/// sequência, como no uso real com a tela apagada — saída normal do aparelho (ou economia
+/// de energia), volume 100, gapless e sem espectro. O silêncio fica por conta do volume de
+/// mídia do celular (o roteiro do PC zera e depois devolve). O roteiro do PC mede o
+/// consumo; aqui só se registra o tempo de CPU do próprio app e se a música andou.
+Future<Map<String, Object?>> testBattery(
+    EngineAdapter e, String media, String output, void Function(String) log, int minutes) async {
+  await e.setOutput(output == 'powersave' ? 'device-powersave' : (Platform.isAndroid ? 'aaudio' : 'wasapi'));
+  final ok = await e.setMediaSession('Teste de bateria', 'SoundMix S3');
+  final audio = RegExp(r'\.(opus|webm|m4a|flac|mp3)$');
+  final files = Directory('$media/bateria')
+      .listSync()
+      .whereType<File>()
+      .map((f) => f.path)
+      .where(audio.hasMatch)
+      .toList()
+    ..sort();
+  if (files.isEmpty) throw StateError('nenhuma música em $media/bateria');
+  await e.setGapless(true);
+  // A lista repetida 8 vezes (~3,5 h) cobre o teste sem depender de "repetir lista".
+  await e.start([for (var i = 0; i < 8; i++) ...files]);
+  var last = Duration.zero;
+  final sub = e.positionStream.listen((d) => last = d);
+  final cpu0 = _cpuSeconds();
+  final sw = Stopwatch()..start();
+  var prevPos = Duration.zero;
+  var trackChanges = 0;
+  var stalls = 0;
+  while (sw.elapsed < Duration(minutes: minutes)) {
+    await Future<void>.delayed(const Duration(seconds: 30));
+    final pos = last;
+    if (pos < prevPos) {
+      trackChanges++;
+    } else if (pos - prevPos < const Duration(seconds: 20)) {
+      stalls++;
+      log('bateria: a música andou só ${(pos - prevPos).inSeconds} s em 30 s');
+    }
+    prevPos = pos;
+  }
+  final cpu1 = _cpuSeconds();
+  final wall = sw.elapsedMilliseconds;
+  await sub.cancel();
+  await e.stop();
+  final r = <String, Object?>{
+    'output': output,
+    'mediaSessionSet': ok,
+    'files': files.length,
+    'minutes': minutes,
+    'wallSeconds': wall / 1000,
+    'trackChanges': trackChanges,
+    'stalledIntervals': stalls,
+    'appCpuSeconds': (cpu0 == null || cpu1 == null) ? null : double.parse((cpu1 - cpu0).toStringAsFixed(1)),
+    'cpuPercentOfOneCore': (cpu0 == null || cpu1 == null)
+        ? null
+        : double.parse(((cpu1 - cpu0) / (wall / 1000) * 100).toStringAsFixed(2)),
+  };
+  log('bateria -> $r');
   return r;
 }

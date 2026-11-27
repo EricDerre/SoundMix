@@ -1,6 +1,6 @@
 # ADR 0002 — Motor de áudio do player: `mpv_audio_kit`
 
-- **Status:** aceito — validado no Windows e no Android (POCO X5 5G, HyperOS 1.0/Android 14) em 26/11/2026; falta medir a bateria em 1 h
+- **Status:** aceito — validado no Windows e no Android (POCO X5 5G, HyperOS 1.0/Android 14) em 26/11/2026; CPU com a tela apagada comparada ao Musicolet em 27/11/2026
 - **Data:** 26/11/2026
 - **Validação:** [spike S3](../../spikes/s3_harness/RESULTADOS.md)
 
@@ -14,6 +14,7 @@ O player precisa tocar Opus/AAC/FLAC/MP3 com gapless, EQ ajustável ao vivo, esp
 2. Tudo atrás de uma interface própria (`AudioEngine`), para trocar de motor sem mexer nas telas.
 3. Plano B documentado: `media_kit` + EQ por `af-command` + FFT própria + `smtc_windows`/`audio_service`.
 4. Formato preferido da biblioteca baixada: Opus (gapless exato); evitar AAC gerado pelo FFmpeg para faixas que precisem de gapless.
+5. No Android, tocar com o AAudio em **economia de energia** (`aaudio-performance-mode=power-saving`, o caminho "deep buffer" do sistema). A baixa latência fica só para o visualizador na tela e para o Studio.
 
 ## Consequências
 
@@ -22,4 +23,9 @@ O player precisa tocar Opus/AAC/FLAC/MP3 com gapless, EQ ajustável ao vivo, esp
 - (−) Pacote pré-1.0 de um único mantenedor: fixar a versão, ler o changelog a cada atualização e manter o plano B vivo.
 - (−) Licença da libmpv embutida: LGPL (o usuário precisa poder trocar a biblioteca); a build com Rubber Band é GPL.
 - Android confirmado: 10 min de reprodução com tela apagada e soneca profunda forçada sem nenhuma interrupção; notificação de mídia ok; EQ ao vivo ok; FFT a ~59 quadros/s com AAudio em baixa latência (12–16 no modo padrão → ligar baixa latência só com o visualizador visível).
-- Pendente: bateria real em 1 h comparada ao Musicolet.
+- Bateria contra o Musicolet (27/11/2026, tempo de CPU com a tela apagada):
+  - Com a saída de economia de energia, o áudio do sistema (`audioserver`) gasta o mesmo que com o Musicolet: ~4% de um núcleo. A saída padrão triplica esse gasto (13%).
+  - O processo do app gasta ~12,7% de um núcleo, contra ~3,7% do Musicolet, quase tudo nos núcleos pequenos a 576 MHz. A diferença de energia é pequena, mas dá para reduzir.
+  - Por thread: ~8% no mpv (decodificação e entrega do áudio) e ~4% no Flutter/Dart, que acorda ~28 vezes por segundo, provavelmente com as atualizações de posição. Pausado, o app cai para 0,03%.
+  - Na Fase 1: desligar as atualizações de posição com a tela apagada, usar um buffer de áudio maior e medir de novo.
+- (−) O HyperOS encerra processos em segundo plano que gastam mais de 2% de CPU em 25 min com a tela apagada: pausado, o player precisa parar timers e consultas e ter o estado salvo.

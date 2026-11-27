@@ -1,6 +1,6 @@
 # Spike S4 — Reconhecimento tipo Shazam (assinatura em Dart)
 
-**Data:** 26/11/2026 · **Status:** ✅ funciona com áudio degradado artificialmente · ⏳ falta testar com microfone de verdade
+**Data:** 26/11/2026 · **Status:** ✅ funciona com áudio degradado artificialmente · ✅ com microfone de verdade em 27/11/2026 ([S4 com microfone real](../s4_mic/RESULTADOS.md))
 
 ## O que foi feito
 

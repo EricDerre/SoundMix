@@ -52,22 +52,27 @@ class MpvAudioKitAdapter extends EngineAdapter {
       await _p.setRawProperty('ao-pcm-waveheader', 'yes');
     }
     final lowLatency = driver == 'device-lowlat';
+    // Economia de energia (teste de bateria): AAudio "power-saving", que no Android usa o
+    // caminho de buffer grande do sistema, com menos acordadas do processador.
+    final powerSave = driver == 'device-powersave';
+    final device = Platform.isAndroid ? 'aaudio' : 'wasapi';
     // Modo de baixa latência: buffer pequeno (e AAudio "low-latency" no Android)
     // para ver se o espectro sai mais vezes por segundo.
     await _p.setAudioBuffer(Duration(milliseconds: lowLatency ? 50 : 200));
     if (Platform.isAndroid) {
-      await _tryRaw('aaudio-performance-mode', lowLatency ? 'low-latency' : 'none');
+      await _tryRaw('aaudio-performance-mode',
+          lowLatency ? 'low-latency' : (powerSave ? 'power-saving' : 'none'));
     }
     if (driver == 'device-muted' || lowLatency) {
       // Saída real (WASAPI no Windows, AAudio no Android), mas sem som:
       // volume 0 e, onde o driver deixar, a sessão de áudio do app muda.
       await _p.setVolume(0);
       await _trySystemMute(true);
-      await _p.setAudioDriver(Platform.isAndroid ? 'aaudio' : 'wasapi');
+      await _p.setAudioDriver(device);
     } else {
       await _p.setVolume(100);
       await _trySystemMute(false);
-      await _p.setAudioDriver(driver);
+      await _p.setAudioDriver(powerSave ? device : driver);
     }
   }
 

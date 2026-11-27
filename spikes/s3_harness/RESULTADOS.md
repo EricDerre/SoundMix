@@ -1,6 +1,6 @@
 # Spike S3 — Motor do player: `mpv_audio_kit` × `media_kit`
 
-**Data:** 26/11/2026 · **Status:** ✅ Windows · ✅ Android (POCO X5 5G) · ⏳ bateria em 1 h
+**Data:** 26/11/2026 · **Status:** ✅ Windows · ✅ Android (POCO X5 5G) · ✅ CPU contra o Musicolet com a tela apagada (27/11/2026)
 
 ## Como foi testado
 
@@ -52,5 +52,83 @@ APK release arm64 com a libmpv: **24,0 MB**. Os testes rodam pela `MainActivity`
 **Conclusões do Android:**
 - O motor está aprovado no celular: formatos, gapless, EQ ao vivo, notificação e — o mais importante — **segundo plano estável no HyperOS** com as configurações padrão de bateria.
 - Visualizador: usar AAudio em baixa latência só enquanto o visualizador estiver na tela (ou interpolar as barras a 60 fps a partir de ~16 quadros/s) para não gastar bateria à toa.
-- Pendente: bateria real em 1 h comparada ao Musicolet, e medir o custo de CPU do modo de baixa latência.
+- Comparação com o Musicolet: ver o [teste de bateria](#teste-de-bateria-contra-o-musicolet--27112026), abaixo. Ainda falta medir o custo de CPU do modo de baixa latência.
 - Lição do HyperOS: `adb install` exige "Instalar via USB" e um toque no celular; pastas criadas pelo `adb` em `Android/data` não são acessíveis ao app.
+
+## Teste de bateria contra o Musicolet — 27/11/2026
+
+**Como foi:** `scripts/battery.sh 25`, com o celular no cabo e a tela apagada, avisando o Android de que estava "na bateria" (`dumpsys battery unplug`).
+
+- **Fases:** repouso (10 min), Musicolet, SoundMix com a saída padrão do AAudio (modo de desempenho "none") e SoundMix com o AAudio em economia de energia ("power-saving"). As três últimas duraram 25 min cada.
+- **Lista:** as 7 faixas da pasta `bateria` (26 min).
+- **Medidas:** tempo de CPU de cada processo (`/proc/<pid>/stat`) e do aparelho inteiro (`/proc/stat`). Depois, os registros do Android (`dumpsys audio`, `logcat`, `batterystats`) mostraram o que aconteceu em cada fase.
+
+### O que saiu diferente do planejado
+
+- **O volume não foi a 0.** No HyperOS, `cmd media_session volume --set` muda o volume do dispositivo "default", e não o do alto-falante.
+  - O Musicolet começou tocando no volume 5.
+  - Entre 09:51 e 09:52, o volume foi baixado pelas teclas do celular até 0, e o Musicolet pausou.
+  - 28 s depois, o volume subiu para 1 e ele voltou a tocar.
+  - As duas fases do SoundMix tocaram no volume 1.
+- **O Musicolet parou antes do fim da fase.** Ele não enxerga o `.webm`, que o MediaStore classifica como vídeo, então a fila dele tinha 6 faixas (21 min 32 s). Sem "repetir tudo", tocou ~21 dos 25 min.
+- **O processo do Musicolet não foi medido.** A reprodução roda em `in.krosbits.musicolet:musicolet`, e o roteiro procurava `in.krosbits.musicolet`. A estimativa da tabela vem de um registro do próprio HyperOS.
+- **O Musicolet não usa o `media.swcodec`** (0 s na fase dele). Ao contrário do que o plano supunha, ele decodifica no próprio processo, como o mpv. Não está 100% descartado que use um codec do fabricante, porque o `media.hwcodec` não foi medido.
+- **Faltou o HAL de áudio** (`android.hardware.audio.service`). Pelo `batterystats`, ele gastou 47 s na fase econômica, quase o mesmo que o `audioserver`.
+- **O `batterystats` não estimou o consumo:** veio "Computed drain: 0" neste celular.
+- **No cabo, o celular nunca dorme.** Só o repouso já gastou 53% de um núcleo. Então o teste mede tempo de CPU, e não a energia da bateria.
+
+### Resultados (CPU em % de um núcleo, enquanto tocava)
+
+| Fase | App | `audioserver` | Soma | Reprodução |
+|---|---|---|---|---|
+| Musicolet | ~3,5–3,9%* | 3,8% | ~7,5% | ~21 min, com 1 pausa de 28 s (volume em 0) |
+| SoundMix, saída padrão | 13,2% | 13,1% | 26,3% | 26 min, nenhuma travada, 6 trocas de faixa |
+| SoundMix, economia de energia | 12,7% | 4,1% | 16,8% | 26 min, nenhuma travada, 6 trocas de faixa |
+
+\* O HyperOS encerrou o processo do Musicolet às 10:23, 8 min depois de ele parar, por gastar CPU demais com a tela apagada (`ScreenOffCPUCheckKill`). Pelo registro, o processo usou 33,2 s de CPU nos 25 min anteriores, e ~14 desses minutos foram tocando.
+
+- **O aparelho inteiro não serve para comparar.**
+  - Em % de um núcleo: repouso 53,1; Musicolet ~82,6 (descontando os minutos parado); SoundMix padrão 83,7; SoundMix econômico 76,7.
+  - O fundo varia mais do que a diferença entre os apps. Por essa conta, o SoundMix econômico teria gastado menos que o Musicolet, o que contradiz a medida por processo.
+- **Núcleos e frequência:** na fase econômica, ~95% do tempo de CPU do app e ~96% do `audioserver` rodaram nos núcleos pequenos a 576 MHz (o segundo degrau mais baixo), o modo mais barato em energia.
+- **Caminho de áudio:** o Musicolet toca pelo caminho "deep buffer" do Android (a flag `DEEP_BUFFER` aparece nos registros de áudio). O modo de economia de energia do AAudio leva o mpv para o mesmo caminho, por isso o `audioserver` fica igual.
+
+### Diagnóstico por thread (`scripts/threads.sh`, 27/11/2026)
+
+O app do S3 tocou 3 min com a tela apagada e a saída em economia de energia, e depois ficou 1 min pausado. A CPU de cada thread vem de `/proc/<pid>/task/*/schedstat`.
+
+| Thread | O que é | CPU (% de 1 núcleo) | Acordadas/s |
+|---|---|---|---|
+| `core` | núcleo do mpv: decodifica e alimenta a saída | 5,8% | 35 |
+| principal (`3_mpv_audio_kit`) | thread principal do Android; o Flutter roda o Dart do app nela | 2,5% | 27 |
+| `AudioTrack` | chamada do AAudio que busca o áudio no mpv | 2,5% | 19 |
+| `DartWorker` | thread da máquina virtual do Dart | 1,6% | 28 |
+| **app inteiro** | | **12,5%** | **109** |
+
+- **Áudio do sistema no mesmo intervalo:** `audioserver` 3,8% e HAL de áudio 2,8%.
+- **Pausado:** o app cai para 0,03% de um núcleo e 1,5 acordadas/s, bem abaixo do limite do HyperOS (2%).
+- **mpv (`core` + `AudioTrack`): ~8,3%.** Sozinho, ele já gasta mais que o processo inteiro do Musicolet (~3,7%).
+- **Flutter/Dart (principal + `DartWorker`): ~4,1%, com ~55 acordadas/s.**
+  - As duas threads acordam ~28 vezes por segundo, provavelmente no ritmo das atualizações de posição que o app de teste assina.
+  - Com a tela apagada, ninguém precisa delas: o Android faz a barra de progresso da notificação andar sozinha, a partir do estado da sessão de mídia.
+- **O que tentar na Fase 1:**
+  1. Desligar as atualizações de posição com a tela apagada, ou reduzi-las a 1 por segundo.
+  2. Usar um buffer de áudio maior no mpv, para acordar menos vezes.
+  3. Medir de novo, por thread e contra o Musicolet.
+
+### Conclusões
+
+1. **Tocar em segundo plano com o AAudio em economia de energia.** Esse modo corta o `audioserver` em 3,2× (197 → 61 s) e o deixa no nível do Musicolet. A baixa latência fica só para o visualizador na tela e para o Studio.
+2. **O processo do SoundMix gasta ~3,4× o do Musicolet** (12,7% contra ~3,7% de um núcleo).
+   - Em energia, a diferença é pequena, porque quase tudo roda nos núcleos pequenos em frequência baixa.
+   - Ainda dá para melhorar. Pelo diagnóstico por thread, ~2/3 dessa CPU vão para o mpv e ~1/3 para o lado Flutter/Dart, que acorda ~28 vezes por segundo.
+3. **Estabilidade:** com a tela apagada, o SoundMix tocou 2 × 26 min sem nenhuma travada.
+4. **O HyperOS encerra processos em segundo plano que gastam mais de 2% de CPU em 25 min com a tela apagada.** Foi o que aconteceu com o Musicolet depois de parar. Pausado, o app de teste já fica quieto (0,03%); o player do SoundMix precisa continuar assim e ter o estado salvo.
+
+### Para a próxima medição (corrigir o `battery.sh` antes)
+
+- **Volume:** usar as teclas (`input keyevent KEYCODE_VOLUME_UP/DOWN`) e conferir o volume do alto-falante no `dumpsys audio`. Usar 1, e não 0, porque o Musicolet pausa no 0.
+- **Processos:** medir por uid (todos os processos de cada app) e incluir o HAL de áudio, o `mediaserver` e o `media.hwcodec`.
+- **Lista:** só `.opus` na pasta, "repetir tudo" no Musicolet, e conferir a cada minuto que ele continua tocando.
+- **Saídas:** tirar a coluna de mAh do `batterystats`.
+- **Energia de verdade:** rodar sem o cabo, com um roteiro no próprio celular lendo o contador de carga.

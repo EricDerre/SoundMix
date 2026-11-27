@@ -22,7 +22,7 @@ Antes de mexer em qualquer área, ler o resumo [docs/00-resumo-pesquisa.md](docs
 
 Decidido: Flutter (stable ~3.50 / Dart ~3.14) para Android (minSdk 24) e Windows 10+; yt-dlp com runtime JS (Deno no Windows; QuickJS no Android via `youtubedl-android`).
 
-Motor do player: `mpv_audio_kit` (ADR 0002 — validado no Windows e no Android), atrás da interface `AudioEngine`.
+Motor do player: `mpv_audio_kit` (ADR 0002 — validado no Windows e no Android), atrás da interface `AudioEngine`. No Android, toca com o AAudio em economia de energia (o mesmo caminho de áudio do Musicolet).
 
 Notificação e tela de bloqueio: o player de mídia do sistema, alimentado pela sessão de mídia, sem permissões extras. O visualizador animado fica só dentro do app (ADR 0005). A tela de bloqueio própria foi validada no spike S7 e fica como opção futura.
 
@@ -68,6 +68,11 @@ No Flutter 3.50, `package:flutter/material.dart` está obsoleto: usar o pacote `
   - as permissões próprias da Xiaomi `MIUIOP(10020)` ("Mostrar na tela de bloqueio") e `MIUIOP(10021)` ("Abrir novas janelas em segundo plano").
 
   Para testar, o adb muda as permissões da Xiaomi com `appops set <pacote> 10020 allow`.
+- No HyperOS, `cmd media_session volume --set` muda o volume do dispositivo "default", e não o do alto-falante (o `--get` lê o do alto-falante). Em testes, mudar o volume pelas teclas (`input keyevent KEYCODE_VOLUME_UP/DOWN`) e conferir no `dumpsys audio` (STREAM_MUSIC, `2 (speaker)`).
+- O HyperOS encerra processos em segundo plano que gastam mais de 2% de CPU em 25 min com a tela apagada (`ScreenOffCPUCheckKill`): o player pausado precisa ficar quieto.
+- Teste de bateria pelo cabo mede tempo de CPU, não energia: no cabo, o celular não dorme (o repouso já gasta ~53% de um núcleo), e o `batterystats` não estima mAh neste celular.
+- O MediaStore classifica `.webm` como vídeo: um app que lê arquivos `.webm` precisa de `READ_MEDIA_VIDEO` (sem ela, `EACCES`). O downloader grava `.opus`.
+- O microfone embutido do notebook (Windows/Realtek) corta música em volume moderado (supressão de ruído). Para reconhecer o que toca no PC, usar o áudio interno (WASAPI loopback).
 - O pedido de "Instalar via USB" no celular expira sozinho em ~15 s sem toque ("Install canceled by user"): só instalar com o usuário segurando o celular. O celular tem bloqueio seguro (PIN/digital): testes que apagam a tela precisam que o usuário desbloqueie entre os ciclos.
 - Separação de stems é pesada (modelos de 136–300 MB, ~2 GB de RAM): PC por padrão; modelos baixados sob demanda.
 - "Melhor qualidade" = fluxo original (Opus/AAC) remuxado, nunca recodificado para MP3.

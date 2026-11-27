@@ -1,0 +1,15 @@
+# Celular grava, PC toca. Colunas (separadas por TAB):
+# id	fonte	volume_pc	inicio_s	arquivo (em develop/tmp)	titulo_esperado
+onon_alto	voice	100	60	s4-media/src/TI9w3sLjrqo.opus	On & On
+heart_alto	voice	100	60	s3-media/album/02.opus	Heart over Mind
+invincible_alto	voice	100	120	s3-media/formats/invincible.webm	Invincible
+spectre_alto	voice	100	80	s4-media/src/spectre.opus	Spectre 2.0
+welcome_alto	voice	100	40	s3-media/album/01.opus	Welcome to Walkerworld
+onon_baixo	voice	25	100	s4-media/src/TI9w3sLjrqo.opus	On & On
+heart_baixo	voice	25	100	s3-media/album/02.opus	Heart over Mind
+invincible_baixo	voice	25	160	s3-media/formats/invincible.webm	Invincible
+spectre_baixo	voice	25	120	s4-media/src/spectre.opus	Spectre 2.0
+welcome_baixo	voice	25	80	s3-media/album/01.opus	Welcome to Walkerworld
+heart_baixo_mic	mic	25	100	s3-media/album/02.opus	Heart over Mind
+spectre_baixo_mic	mic	25	120	s4-media/src/spectre.opus	Spectre 2.0
+negativo_sala	voice	-	-	-	-
