@@ -22,3 +22,20 @@ archive*.txt
 # Modelos de IA são baixados sob demanda
 *.onnx
 *.tflite
+
+# Flutter (o app fica na raiz do repositório)
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/coverage/
+.widget_preview/
+migrate_working_dir/
+*.class
+*.log
+*.ipr
+*.iws
+app.*.symbols
+app.*.map.json
+/android/app/debug
+/android/app/profile
+/android/app/release

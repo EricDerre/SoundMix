@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Os serviços do núcleo, entregues às telas pelo Riverpod (sem geração de código,
+// ADR 0006). O main() abre o banco e o motor e os passa pelo ProviderScope.
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'audio/audio_engine.dart';
+import 'db/app_database.dart';
+import 'library/audio_metadata_tag_reader.dart';
+import 'library/folder_source.dart';
+import 'library/library_scanner.dart';
+import 'library/library_source.dart';
+import 'library/media_store_source.dart';
+import 'library/tag_reader.dart';
+import 'settings/settings_repository.dart';
+
+final databaseProvider = Provider<AppDatabase>((ref) => throw UnimplementedError('aberto no main()'));
+
+final audioEngineProvider = Provider<AudioEngine>((ref) => throw UnimplementedError('criado no main()'));
+
+final settingsProvider = Provider<SettingsRepository>((ref) => SettingsRepository(ref.watch(databaseProvider)));
+
+final librarySourceProvider = Provider<LibrarySource>((ref) {
+  if (Platform.isAndroid) return MediaStoreSource();
+  final settings = ref.watch(settingsProvider);
+  return FolderSource(settings.libraryFolders);
+});
+
+final tagReaderProvider = Provider<TagReader>((ref) => AudioMetadataTagReader());
+
+final libraryScannerProvider = Provider<LibraryScanner>((ref) => LibraryScanner(
+      db: ref.watch(databaseProvider),
+      source: ref.watch(librarySourceProvider),
+      reader: ref.watch(tagReaderProvider),
+    ));

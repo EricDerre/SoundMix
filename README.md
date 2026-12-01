@@ -8,7 +8,17 @@ App de música **gratuito, sem anúncios e offline-first** para **Android e Wind
 - aba **Studio** para músicos (BPM, tom, afinação, velocidade/tom e separação de instrumentos);
 - conversa entre PC e celular pela rede local.
 
-> **Status:** Fase 0 — validação técnica. Ainda não existe um app utilizável. Veja o [roadmap](docs/roadmap.md).
+> **Status:** Fase 1, a construção do player. O esqueleto do app já roda no Windows e no Android: ele acha as músicas e toca, com mini-player e controles do sistema. Ainda não é um app para o dia a dia. Veja o [roadmap](docs/roadmap.md).
+
+## Como rodar
+
+Precisa do Flutter 3.50 com o Android SDK e/ou o Visual Studio, para compilar no Windows. Nesta máquina, rode antes `tools/dev-env.ps1`.
+
+```
+flutter pub get
+flutter run -d windows        # ou: flutter build apk --release
+flutter test                  # testes sem som e sem arquivos
+```
 
 ## Documentação
 

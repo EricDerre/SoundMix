@@ -1,0 +1,99 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Banco do SoundMix, versão 1 (ADR 0006). Mudou o esquema? Suba o
+-- schemaVersion em app_database.dart e escreva a migração.
+
+CREATE TABLE tracks (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  path TEXT NOT NULL UNIQUE,
+  folder TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  modified_ms INTEGER NOT NULL,
+  added_ms INTEGER NOT NULL,
+  format TEXT NOT NULL,
+  title TEXT NOT NULL,
+  artist TEXT,
+  album TEXT,
+  album_artist TEXT,
+  genre TEXT,
+  year INTEGER,
+  track_no INTEGER,
+  disc_no INTEGER,
+  duration_ms INTEGER,
+  bitrate INTEGER,
+  sample_rate INTEGER,
+  has_cover BOOLEAN NOT NULL DEFAULT FALSE,
+  has_lyrics BOOLEAN NOT NULL DEFAULT FALSE,
+  -- FALSE quando o leitor de tags falhou e os campos vieram da reserva
+  -- (nome do arquivo, MediaStore): a faixa é lida de novo quando o leitor melhorar.
+  tags_ok BOOLEAN NOT NULL DEFAULT TRUE,
+  -- Chaves de ordenação (minúsculas, sem acentos), calculadas no Dart.
+  sort_title TEXT NOT NULL,
+  sort_artist TEXT NOT NULL,
+  sort_album TEXT NOT NULL
+);
+
+CREATE INDEX tracks_by_title ON tracks (sort_title);
+CREATE INDEX tracks_by_album ON tracks (sort_album, disc_no, track_no);
+CREATE INDEX tracks_by_artist ON tracks (sort_artist);
+CREATE INDEX tracks_by_folder ON tracks (folder);
+
+-- Busca: FTS5 sobre a própria tabela (sem duplicar o texto), sem acentos.
+CREATE VIRTUAL TABLE tracks_fts USING fts5 (
+  title, artist, album,
+  content = 'tracks',
+  content_rowid = 'id',
+  tokenize = 'unicode61 remove_diacritics 2'
+);
+
+CREATE TRIGGER tracks_fts_insert AFTER INSERT ON tracks BEGIN
+  INSERT INTO tracks_fts (rowid, title, artist, album)
+    VALUES (new.id, new.title, new.artist, new.album);
+END;
+
+CREATE TRIGGER tracks_fts_delete AFTER DELETE ON tracks BEGIN
+  INSERT INTO tracks_fts (tracks_fts, rowid, title, artist, album)
+    VALUES ('delete', old.id, old.title, old.artist, old.album);
+END;
+
+CREATE TRIGGER tracks_fts_update AFTER UPDATE ON tracks BEGIN
+  INSERT INTO tracks_fts (tracks_fts, rowid, title, artist, album)
+    VALUES ('delete', old.id, old.title, old.artist, old.album);
+  INSERT INTO tracks_fts (rowid, title, artist, album)
+    VALUES (new.id, new.title, new.artist, new.album);
+END;
+
+-- Configurações simples (nome → valor em texto).
+CREATE TABLE settings (
+  name TEXT NOT NULL PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+allTracks: SELECT * FROM tracks ORDER BY sort_title, id;
+
+countTracks: SELECT COUNT(*) FROM tracks;
+
+-- O que a varredura incremental compara com os arquivos.
+trackStamps: SELECT id, path, size, modified_ms FROM tracks;
+
+searchTracks: SELECT t.* FROM tracks_fts
+  INNER JOIN tracks t ON t.id = tracks_fts.rowid
+  WHERE tracks_fts MATCH :query
+  ORDER BY rank
+  LIMIT :limit;
+
+albumList: SELECT sort_album, MIN(album) AS album,
+    COALESCE(MIN(album_artist), MIN(artist)) AS artist,
+    COUNT(*) AS tracks, MAX(year) AS year
+  FROM tracks
+  GROUP BY sort_album, COALESCE(album_artist, '')
+  ORDER BY sort_album;
+
+artistList: SELECT sort_artist, MIN(artist) AS artist, COUNT(*) AS tracks,
+    COUNT(DISTINCT sort_album) AS albums
+  FROM tracks
+  GROUP BY sort_artist
+  ORDER BY sort_artist;
+
+folderList: SELECT folder, COUNT(*) AS tracks FROM tracks GROUP BY folder ORDER BY folder;
+
+settingValue: SELECT value FROM settings WHERE name = :name;

@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// O app de verdade no Windows: mpv, banco em arquivo e tags dos arquivos de
+// teste dos spikes (pasta SOUNDMIX_TEST_MEDIA ou develop\tmp\s3-media).
+//   flutter test integration_test -d windows
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mpv_audio_kit/mpv_audio_kit.dart';
+import 'package:soundmix/app/app.dart';
+import 'package:soundmix/app/home_shell.dart';
+import 'package:soundmix/core/audio/mpv_audio_engine.dart';
+import 'package:soundmix/core/db/app_database.dart';
+import 'package:soundmix/core/library/folder_source.dart';
+import 'package:soundmix/core/providers.dart';
+import 'package:soundmix/features/library/library_providers.dart';
+import 'package:soundmix/features/library/track_row.dart';
+
+String get _media =>
+    Platform.environment['SOUNDMIX_TEST_MEDIA'] ??
+    '${Platform.environment['USERPROFILE']}\\develop\\tmp\\s3-media';
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('varre a pasta de teste e toca a primeira música', (tester) async {
+    if (!Directory(_media).existsSync()) {
+      markTestSkipped('sem a pasta de mídia de teste: $_media');
+      return;
+    }
+    MpvAudioKit.ensureInitialized();
+    final dbFile = File('${Directory.systemTemp.path}\\soundmix_it_${DateTime.now().millisecondsSinceEpoch}.sqlite');
+    final db = AppDatabase(NativeDatabase.createInBackground(dbFile));
+    final engine = await MpvAudioEngine.create(audioDriver: 'null');
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        audioEngineProvider.overrideWithValue(engine),
+        librarySourceProvider.overrideWithValue(FolderSource(() async => [_media])),
+      ],
+      child: const SoundMixApp(),
+    ));
+
+    // A varredura começa sozinha; espera ela terminar e as faixas aparecerem.
+    final container = ProviderScope.containerOf(tester.element(find.byType(HomeShell)));
+    await _waitFor(
+      tester,
+      () => switch (container.read(scanControllerProvider)) { ScanIdle(last: _?) => true, _ => false },
+      'fim da varredura',
+    );
+    await _waitFor(tester, () => find.byType(TrackRow).evaluate().isNotEmpty, 'faixas na lista');
+    final tracks = await db.allTracks().get();
+    expect(tracks, isNotEmpty);
+    debugPrint('IT: ${tracks.length} faixas; primeira: ${tracks.first.title} (${tracks.first.format})');
+
+    await tester.tap(find.text(tracks.first.title).first);
+    await _waitFor(tester, () => engine.state.playing, 'tocando');
+    final start = await engine.position.first;
+    await tester.pump(const Duration(seconds: 2));
+    await Future<void>.delayed(const Duration(seconds: 2));
+    final later = await engine.position.first;
+    debugPrint('IT: posição $start → $later, duração ${engine.state.duration}');
+    expect(later, greaterThan(start));
+
+    await tester.tap(find.byTooltip('Pausar'));
+    await _waitFor(tester, () => !engine.state.playing, 'pausado');
+
+    await tester.pumpWidget(const SizedBox());
+    await engine.dispose();
+    await db.close();
+    dbFile.deleteSync();
+  });
+}
+
+Future<void> _waitFor(WidgetTester tester, bool Function() ok, String what) async {
+  for (var i = 0; i < 100; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (ok()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  fail('esperei 20 s por: $what');
+}

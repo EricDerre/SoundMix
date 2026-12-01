@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: soundmix
+description: "Free, ad-free, offline-first music player for Android and Windows."
+publish_to: 'none'
+
+# Android: versionName (antes do +) e versionCode (depois do +).
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # No Flutter 3.50, os widgets do Material vêm deste pacote (o material.dart ficou obsoleto).
+  material_ui: ^1.11.1
+  flutter_riverpod: ^3.5.0
+  drift: ^2.35.4
+  drift_flutter: ^0.3.1
+  path_provider: ^2.1.6
+  path: ^1.9.1
+  audio_metadata_reader: ^1.8.1
+  mpv_audio_kit: ^0.8.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  drift_dev: ^2.35.3
+  build_runner: ^2.17.1
+
+flutter:
+  uses-material-design: true

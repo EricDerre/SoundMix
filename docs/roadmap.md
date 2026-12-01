@@ -28,11 +28,23 @@ Etapas (começada em 27/11/2026):
    - No celular: busca sem acento em até 14 ms com 20 mil faixas; MediaStore em 33 ms.
    - Tags: 31 ms por arquivo na primeira leitura e 2,6 ms depois. 2,2% dos arquivos falharam, e esses entram com o MediaStore como reserva.
    - Lista: lisa a 60 Hz com uma linha leve própria; o `ListTile` padrão perdia quadros.
-2. [ ] **Esqueleto do app** na raiz do repositório:
+2. [x] **Esqueleto do app** na raiz do repositório:
    - `lib/core` e `lib/features`;
    - a interface `AudioEngine` com o `mpv_audio_kit`;
    - banco v1 e configurações;
    - identificador `io.github.ericderre.soundmix`.
+
+   No Windows, em 27/11/2026: 15 testes e o teste de integração passam (achou e tocou as músicas de teste com o mpv). O app já tem:
+   - a lista de músicas e a varredura incremental;
+   - tocar a partir da lista e o mini-player;
+   - o tema em Ajustes e o motor do Flutter que sobrevive à tela no Android.
+
+   ✅ No celular, em 01/12/2026, com o APK de lançamento e a biblioteca real:
+   - o pedido de permissão, a lista e o tocar funcionaram;
+   - a música continuou depois do "Voltar" e de tirar o app dos recentes, no mesmo processo e com o serviço de reprodução ativo;
+   - o mini-player voltou ao reabrir;
+   - o pausar pela notificação funcionou;
+   - nenhum erro no log.
 3. [ ] **Biblioteca:** varredura incremental (MediaStore no Android, pastas no Windows), capas em cache, abas (Músicas, Álbuns, Artistas, Pastas, Gêneros) e busca.
 4. [ ] **Player e filas:**
    - filas estilo Musicolet e gapless;

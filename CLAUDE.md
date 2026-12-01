@@ -38,19 +38,37 @@ A validar (ver roadmap): `flutter_soloud` + Signalsmith Stretch (Studio), `bonso
 
 No Flutter 3.50, `package:flutter/material.dart` está obsoleto: usar o pacote `material_ui` (`package:material_ui/material_ui.dart`) no código novo.
 
-## Arquitetura (planejada)
+## Arquitetura
 
-- `lib/features/<área>/` — telas e estado por área: `player`, `library`, `downloader`, `recognition`, `studio`, `sync`, `settings`.
-- `lib/core/` — modelos, banco, serviços. Tudo que depende de plataforma ou de biblioteca nativa fica atrás de uma interface (`AudioEngine`, `Downloader`, `Recognizer`, `StemSeparator`, `SyncTransport`) com implementações por plataforma. Trocar um motor não pode exigir mexer nas telas.
-- `native/` — C/C++ compartilhado via FFI (DSP do Studio etc.).
-- Listas grandes com `ListView.builder`, cache de miniaturas e consultas paginadas; trabalho pesado em isolates.
+O app fica na raiz do repositório (`pubspec.yaml`, `lib/`, `android/`, `windows/`), com o identificador `io.github.ericderre.soundmix`.
+
+- `lib/app/` — a moldura: tema, navegação entre as áreas e o lugar do mini-player.
+- `lib/core/` — tudo que não é tela:
+  - `audio/`: `AudioEngine` e `MpvAudioEngine`;
+  - `db/`: `library.drift` e `AppDatabase`;
+  - `library/`: `LibrarySource` (MediaStore ou pastas), `TagReader` e a varredura incremental;
+  - `settings/` e `text/` (ordenação e busca);
+  - `providers.dart`: os serviços entregues às telas pelo Riverpod.
+
+  Tudo que depende de plataforma ou de biblioteca nativa fica atrás de uma interface, com implementações por plataforma. As interfaces que já existem são `AudioEngine`, `TagReader` e `LibrarySource`; as próximas serão `Downloader`, `Recognizer`, `StemSeparator` e `SyncTransport`. Trocar um motor não pode exigir mexer nas telas.
+- `lib/features/<área>/` — telas e estado por área. Hoje: `library`, `player` e `settings`. Depois: `downloader`, `recognition`, `studio` e `sync`.
+- `native/` — C/C++ compartilhado via FFI (DSP do Studio etc.); ainda não existe.
+- **Android:** o motor do Flutter nasce com o processo (`SoundMixApplication.kt`) e fica guardado. A `MainActivity` só se liga a ele, então a música continua depois do "Voltar" e de tirar o app dos recentes.
+- Listas grandes usam `ListView.builder` com linhas leves de altura fixa. Trabalho pesado vai para isolates.
+
+### Comandos
+
+- `dart run build_runner build`: rodar depois de mudar `lib/core/db/library.drift`.
+- `flutter test`: testes de lógica e de tela, sem som e sem arquivos.
+- `flutter test integration_test -d windows`: o app de verdade com o mpv, lendo a pasta de teste `develop\tmp\s3-media`.
+- `flutter run -d windows` e `flutter build apk --release --target-platform android-arm64`.
 
 ## Ambiente desta máquina
 
 - Ferramentas ficam em `%USERPROFILE%\develop\`: `flutter\` (3.50.1), `android-sdk\`, `pub-cache\`, `tools\yt-dlp\` (yt-dlp + Deno), `tools\quickjs\`. Android Studio em `%LOCALAPPDATA%\Programs\Android Studio` (JBR = JDK 25).
 - Repositório: https://github.com/EricDerre/SoundMix (privado por enquanto). GitHub CLI em `tools\gh\` (login feito); o git deste repositório usa o `gh` como gerenciador de credenciais (configuração local). Push só quando o usuário pedir.
 - **Antes de qualquer comando Flutter/Android/yt-dlp:** `. .\tools\dev-env.ps1` (PowerShell) ou `source tools/dev-env.sh` (Git Bash).
-- Spikes da Fase 0 ficam em `spikes/`, cada um com um `RESULTADOS.md`.
+- Os spikes (testes de validação) ficam em `spikes/`, cada um com um `RESULTADOS.md`. A raiz do app exclui `spikes/` da análise.
 
 ## Armadilhas conhecidas
 
@@ -92,3 +110,8 @@ No Flutter 3.50, `package:flutter/material.dart` está obsoleto: usar o pacote `
   - não lê o `aART` do M4A;
   - o gravador não grava Ogg/Opus/WebM, e não avisa.
 - O `path_provider_android` usa o plugin `jni`: o primeiro build Android instala sozinho o CMake 3.22.1 no SDK.
+- **Testes de tela com o drift:**
+  - feche o banco com `await tester.runAsync(db.close)`; um `await db.close()` direto no teste trava;
+  - use `pumpAndSettle` com limite curto, porque uma barra de progresso sem fim faz ele esperar 10 minutos;
+  - se um `flutter test` for interrompido, sobra um `flutter_tester.exe` segurando o `build\native_assets\windows\sqlite3.dll`, e o teste seguinte falha ao apagar o arquivo. Encerre o processo.
+- O `drift` exporta `isNull`/`isNotNull`, que conflitam com os do `flutter_test`: nos testes, use `import 'package:drift/drift.dart' hide isNull, isNotNull;`.
