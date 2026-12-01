@@ -1,6 +1,10 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Banco do SoundMix, versão 1 (ADR 0006). Mudou o esquema? Suba o
--- schemaVersion em app_database.dart e escreva a migração.
+-- Banco do SoundMix (ADR 0006). Mudou o esquema?
+--   1. suba o schemaVersion em app_database.dart;
+--   2. rode `dart run drift_dev make-migrations` (guarda a foto do esquema e
+--      gera os passos e os testes da migração);
+--   3. escreva o passo novo em app_database.dart.
+-- Versão 2: chave de álbum nas faixas e tabela de capas.
 
 CREATE TABLE tracks (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -29,13 +33,17 @@ CREATE TABLE tracks (
   -- Chaves de ordenação (minúsculas, sem acentos), calculadas no Dart.
   sort_title TEXT NOT NULL,
   sort_artist TEXT NOT NULL,
-  sort_album TEXT NOT NULL
+  sort_album TEXT NOT NULL,
+  -- v2. Identidade do álbum: nome do álbum + artista do álbum (ou a pasta,
+  -- quando falta o artista do álbum). Vazio = faixa sem álbum.
+  album_key TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX tracks_by_title ON tracks (sort_title);
-CREATE INDEX tracks_by_album ON tracks (sort_album, disc_no, track_no);
+CREATE INDEX tracks_by_album_key ON tracks (album_key, disc_no, track_no);
 CREATE INDEX tracks_by_artist ON tracks (sort_artist);
 CREATE INDEX tracks_by_folder ON tracks (folder);
+CREATE INDEX tracks_by_genre ON tracks (genre);
 
 -- Busca: FTS5 sobre a própria tabela (sem duplicar o texto), sem acentos.
 CREATE VIRTUAL TABLE tracks_fts USING fts5 (
@@ -55,12 +63,21 @@ CREATE TRIGGER tracks_fts_delete AFTER DELETE ON tracks BEGIN
     VALUES ('delete', old.id, old.title, old.artist, old.album);
 END;
 
-CREATE TRIGGER tracks_fts_update AFTER UPDATE ON tracks BEGIN
+-- v2: só quando muda um campo da busca (contagens e chaves não reindexam).
+CREATE TRIGGER tracks_fts_update AFTER UPDATE OF title, artist, album ON tracks BEGIN
   INSERT INTO tracks_fts (tracks_fts, rowid, title, artist, album)
     VALUES ('delete', old.id, old.title, old.artist, old.album);
   INSERT INTO tracks_fts (rowid, title, artist, album)
     VALUES (new.id, new.title, new.artist, new.album);
 END;
+
+-- Capas em cache, uma por álbum (v2). file = nome do arquivo na pasta de capas;
+-- NULL = procurou e não achou capa (não procura de novo até reler a biblioteca).
+CREATE TABLE album_covers (
+  album_key TEXT NOT NULL PRIMARY KEY,
+  file TEXT,
+  checked_ms INTEGER NOT NULL
+);
 
 -- Configurações simples (nome → valor em texto).
 CREATE TABLE settings (
@@ -81,19 +98,76 @@ searchTracks: SELECT t.* FROM tracks_fts
   ORDER BY rank
   LIMIT :limit;
 
-albumList: SELECT sort_album, MIN(album) AS album,
-    COALESCE(MIN(album_artist), MIN(artist)) AS artist,
+-- Álbuns. artist NULL = vários artistas (sem artista do álbum e com artistas diferentes).
+albumList: SELECT album_key, MIN(album) AS album,
+    CASE WHEN MIN(album_artist) IS NOT NULL THEN MIN(album_artist)
+         WHEN COUNT(DISTINCT sort_artist) > 1 THEN NULL
+         ELSE MIN(artist) END AS artist,
     COUNT(*) AS tracks, MAX(year) AS year
   FROM tracks
-  GROUP BY sort_album, COALESCE(album_artist, '')
-  ORDER BY sort_album;
+  WHERE album_key <> ''
+  GROUP BY album_key
+  ORDER BY MIN(sort_album), album_key;
 
+searchAlbums: SELECT album_key, MIN(album) AS album,
+    CASE WHEN MIN(album_artist) IS NOT NULL THEN MIN(album_artist)
+         WHEN COUNT(DISTINCT sort_artist) > 1 THEN NULL
+         ELSE MIN(artist) END AS artist,
+    COUNT(*) AS tracks, MAX(year) AS year
+  FROM tracks
+  WHERE album_key <> '' AND sort_album LIKE :pattern
+  GROUP BY album_key
+  ORDER BY MIN(sort_album), album_key
+  LIMIT :limit;
+
+albumTracks: SELECT * FROM tracks WHERE album_key = :albumKey
+  ORDER BY disc_no, track_no, sort_title, id;
+
+-- Artistas ('' = artista desconhecido, por último).
 artistList: SELECT sort_artist, MIN(artist) AS artist, COUNT(*) AS tracks,
-    COUNT(DISTINCT sort_album) AS albums
+    COUNT(DISTINCT album_key) AS albums
   FROM tracks
   GROUP BY sort_artist
-  ORDER BY sort_artist;
+  ORDER BY sort_artist = '', sort_artist;
 
-folderList: SELECT folder, COUNT(*) AS tracks FROM tracks GROUP BY folder ORDER BY folder;
+searchArtists: SELECT sort_artist, MIN(artist) AS artist, COUNT(*) AS tracks,
+    COUNT(DISTINCT album_key) AS albums
+  FROM tracks
+  WHERE sort_artist <> '' AND sort_artist LIKE :pattern
+  GROUP BY sort_artist
+  ORDER BY sort_artist
+  LIMIT :limit;
+
+artistTracks: SELECT * FROM tracks WHERE sort_artist = :sortArtist
+  ORDER BY sort_album, disc_no, track_no, sort_title, id;
+
+folderList: SELECT folder, COUNT(*) AS tracks FROM tracks
+  GROUP BY folder ORDER BY folder COLLATE NOCASE;
+
+folderTracks: SELECT * FROM tracks WHERE folder = :folder ORDER BY path COLLATE NOCASE;
+
+-- Gêneros ('' = sem gênero, por último).
+genreList: SELECT COALESCE(genre, '') AS genre, COUNT(*) AS tracks FROM tracks
+  GROUP BY COALESCE(genre, '')
+  ORDER BY COALESCE(genre, '') = '', COALESCE(genre, '') COLLATE NOCASE;
+
+genreTracks: SELECT * FROM tracks WHERE COALESCE(genre, '') = :genre ORDER BY sort_title, id;
+
+-- Capas: as que existem (para a tela) e os álbuns que ainda não foram procurados.
+coverFiles: SELECT album_key, file FROM album_covers WHERE file IS NOT NULL;
+
+albumsWithoutCoverCheck: SELECT t.album_key, MIN(t.folder) AS folder
+  FROM tracks t
+  LEFT JOIN album_covers c ON c.album_key = t.album_key
+  WHERE t.album_key <> '' AND c.album_key IS NULL
+  GROUP BY t.album_key;
+
+-- Até 3 faixas de um álbum, para procurar a capa embutida.
+albumSamplePaths: SELECT path FROM tracks WHERE album_key = :albumKey
+  ORDER BY disc_no, track_no, path LIMIT 3;
+
+-- Capas de álbuns que não existem mais (os arquivos são apagados junto).
+orphanCovers: SELECT album_key, file FROM album_covers
+  WHERE album_key NOT IN (SELECT album_key FROM tracks);
 
 settingValue: SELECT value FROM settings WHERE name = :name;

@@ -2,12 +2,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../player/player_controller.dart';
 import 'library_providers.dart';
-import 'track_row.dart';
+import 'library_tabs.dart';
+import 'search_page.dart';
 
-/// Todas as músicas, em ordem de título. As abas de álbuns, artistas, pastas e
-/// gêneros, as capas e a busca entram na etapa 3 da Fase 1.
+const _tabs = ['Músicas', 'Álbuns', 'Artistas', 'Pastas', 'Gêneros'];
+
+/// A biblioteca: abas de músicas, álbuns, artistas, pastas e gêneros, busca e
+/// a varredura (sozinha ao abrir; com o botão, a qualquer hora).
 class LibraryPage extends ConsumerStatefulWidget {
   const LibraryPage({super.key});
 
@@ -16,8 +18,6 @@ class LibraryPage extends ConsumerStatefulWidget {
 }
 
 class _LibraryPageState extends ConsumerState<LibraryPage> {
-  final _scroll = ScrollController();
-
   @override
   void initState() {
     super.initState();
@@ -26,54 +26,43 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   }
 
   @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final tracks = ref.watch(allTracksProvider);
     final scan = ref.watch(scanControllerProvider);
-    final currentId = ref.watch(playerProvider.select((p) => p.current?.id));
-    final scanning = scan is ScanRunning;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Músicas'),
-        actions: [
-          IconButton(
-            tooltip: 'Procurar músicas',
-            icon: const Icon(Icons.refresh),
-            onPressed: scanning ? null : () => ref.read(scanControllerProvider.notifier).scan(),
-          ),
-        ],
-        bottom: scan is ScanRunning
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(4),
-                child: LinearProgressIndicator(value: scan.total == 0 ? null : scan.done / scan.total),
-              )
-            : null,
-      ),
-      body: tracks.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Não foi possível abrir a biblioteca.\n$e', textAlign: TextAlign.center)),
-        data: (list) {
-          if (list.isEmpty) return _Empty(scan: scan);
-          return Scrollbar(
-            controller: _scroll,
-            interactive: true,
-            child: ListView.builder(
-              controller: _scroll,
-              itemExtent: trackRowHeight,
-              itemCount: list.length,
-              itemBuilder: (context, i) => TrackRow(
-                track: list[i],
-                selected: list[i].id == currentId,
-                onTap: () => ref.read(playerProvider.notifier).playFrom(list, i),
-              ),
+    final empty = ref.watch(allTracksProvider.select((v) => v.value?.isEmpty ?? false));
+    final progress = switch (scan) {
+      ScanRunning(:final done, :final total) => LinearProgressIndicator(minHeight: 2, value: total == 0 ? null : done / total),
+      _ => const SizedBox(height: 2),
+    };
+    return DefaultTabController(
+      length: _tabs.length,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Biblioteca'),
+          actions: [
+            IconButton(
+              tooltip: 'Buscar',
+              icon: const Icon(Icons.search),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SearchPage())),
             ),
-          );
-        },
+            IconButton(
+              tooltip: 'Procurar músicas',
+              icon: const Icon(Icons.refresh),
+              onPressed: scan is ScanRunning ? null : () => ref.read(scanControllerProvider.notifier).scan(),
+            ),
+          ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(kTextTabBarHeight + 2),
+            child: Column(
+              children: [
+                TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [for (final t in _tabs) Tab(text: t)]),
+                progress,
+              ],
+            ),
+          ),
+        ),
+        body: empty
+            ? _Empty(scan: scan)
+            : const TabBarView(children: [SongsTab(), AlbumsTab(), ArtistsTab(), FoldersTab(), GenresTab()]),
       ),
     );
   }
@@ -87,7 +76,9 @@ class _Empty extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final message = switch (scan) {
-      ScanRunning(:final done, :final total) => total == 0 ? 'Procurando músicas…' : 'Lendo músicas: $done de $total',
+      ScanRunning(phase: ScanPhase.tags, :final done, :final total) =>
+        total == 0 ? 'Procurando músicas…' : 'Lendo músicas: $done de $total',
+      ScanRunning() => 'Procurando capas…',
       ScanDenied() => 'Sem a permissão de ler as músicas, a biblioteca fica vazia.',
       ScanFailed(:final message) => 'A busca falhou: $message',
       ScanIdle(:final last) when last != null => 'Nenhuma música encontrada.',

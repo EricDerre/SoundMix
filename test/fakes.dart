@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:soundmix/core/audio/audio_engine.dart';
 import 'package:soundmix/core/db/app_database.dart';
+import 'package:soundmix/core/library/cover_extractor.dart';
 import 'package:soundmix/core/library/library_source.dart';
 import 'package:soundmix/core/library/models.dart';
 import 'package:soundmix/core/library/tag_reader.dart';
@@ -88,4 +89,17 @@ class FakeAudioEngine implements AudioEngine {
 
   @override
   Future<void> dispose() => _states.close();
+}
+
+/// Devolve miniaturas de mentira para as pastas em [withCover].
+class FakeCoverExtractor implements CoverExtractor {
+  final withCover = <String>{};
+  final calls = <String>[];
+
+  @override
+  Future<CoverThumbs?> extract(List<String> paths, String folder) async {
+    calls.add(folder);
+    if (!withCover.contains(folder)) return null;
+    return CoverThumbs(Uint8List.fromList([1, 2, 3]), Uint8List.fromList([4, 5, 6]));
+  }
 }

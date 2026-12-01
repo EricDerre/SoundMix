@@ -21,6 +21,8 @@ dependencies:
   path: ^1.9.1
   audio_metadata_reader: ^1.8.1
   mpv_audio_kit: ^0.8.0
+  image: ^4.13.1
+  file_selector: ^1.1.0
 
 dev_dependencies:
   flutter_test:

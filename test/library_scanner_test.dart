@@ -27,7 +27,8 @@ void main() {
     source.files = [_file('/m/a.opus'), _file('/m/b.mp3'), _file('/m/c.flac')];
     reader.tags['/m/a.opus'] = TrackTags()
       ..title = 'Alvorada'
-      ..artist = 'Cartola';
+      ..artist = 'Cartola'
+      ..album = 'Verde que te quero rosa';
     final progress = <String>[];
     final r = await scanner.scan(onProgress: (d, t) => progress.add('$d/$t'));
     expect((r.found, r.changed, r.removed), (3, 3, 0));
@@ -35,6 +36,7 @@ void main() {
     final tracks = await db.allTracks().get();
     expect(tracks.map((t) => t.title), ['Alvorada', 'b', 'c']);
     expect(tracks.firstWhere((t) => t.path == '/m/a.opus').artist, 'Cartola');
+    expect(tracks.firstWhere((t) => t.path == '/m/a.opus').albumKey, 'verde que te quero rosa\u0001/m');
     // Sem título nas tags, vale o nome do arquivo.
     expect(tracks.firstWhere((t) => t.path == '/m/c.flac').title, 'c');
   });

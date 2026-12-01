@@ -28,4 +28,18 @@ void main() {
       expect(ftsQuery('  "  '), '');
     });
   });
+
+  group('albumKey', () {
+    test('usa o artista do álbum quando existe', () {
+      expect(albumKey(album: 'Álbum', albumArtist: 'Vários', folder: '/x'), 'album\u0001varios');
+    });
+
+    test('sem artista do álbum, a pasta separa álbuns de mesmo nome', () {
+      expect(albumKey(album: 'Greatest Hits', folder: '/m/A'), isNot(albumKey(album: 'Greatest Hits', folder: '/m/B')));
+    });
+
+    test('sem nome de álbum, fica vazia', () => expect(albumKey(album: '  ', folder: '/x'), ''));
+  });
+
+  test('likePattern tira acentos e curingas digitados', () => expect(likePattern('Ação_100%'), '%acao100%'));
 }

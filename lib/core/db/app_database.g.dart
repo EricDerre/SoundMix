@@ -252,6 +252,18 @@ class Tracks extends Table with TableInfo<Tracks, Track> {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  static const VerificationMeta _albumKeyMeta = const VerificationMeta(
+    'albumKey',
+  );
+  late final GeneratedColumn<String> albumKey = GeneratedColumn<String>(
+    'album_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -278,6 +290,7 @@ class Tracks extends Table with TableInfo<Tracks, Track> {
     sortTitle,
     sortArtist,
     sortAlbum,
+    albumKey,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -455,6 +468,12 @@ class Tracks extends Table with TableInfo<Tracks, Track> {
     } else if (isInserting) {
       context.missing(_sortAlbumMeta);
     }
+    if (data.containsKey('album_key')) {
+      context.handle(
+        _albumKeyMeta,
+        albumKey.isAcceptableOrUnknown(data['album_key']!, _albumKeyMeta),
+      );
+    }
     return context;
   }
 
@@ -560,6 +579,10 @@ class Tracks extends Table with TableInfo<Tracks, Track> {
         DriftSqlType.string,
         data['${effectivePrefix}sort_album'],
       )!,
+      albumKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}album_key'],
+      )!,
     );
   }
 
@@ -602,6 +625,10 @@ class Track extends DataClass implements Insertable<Track> {
   final String sortTitle;
   final String sortArtist;
   final String sortAlbum;
+
+  /// v2. Identidade do álbum: nome do álbum + artista do álbum (ou a pasta,
+  /// quando falta o artista do álbum). Vazio = faixa sem álbum.
+  final String albumKey;
   const Track({
     required this.id,
     required this.path,
@@ -627,6 +654,7 @@ class Track extends DataClass implements Insertable<Track> {
     required this.sortTitle,
     required this.sortArtist,
     required this.sortAlbum,
+    required this.albumKey,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -675,6 +703,7 @@ class Track extends DataClass implements Insertable<Track> {
     map['sort_title'] = Variable<String>(sortTitle);
     map['sort_artist'] = Variable<String>(sortArtist);
     map['sort_album'] = Variable<String>(sortAlbum);
+    map['album_key'] = Variable<String>(albumKey);
     return map;
   }
 
@@ -722,6 +751,7 @@ class Track extends DataClass implements Insertable<Track> {
       sortTitle: Value(sortTitle),
       sortArtist: Value(sortArtist),
       sortAlbum: Value(sortAlbum),
+      albumKey: Value(albumKey),
     );
   }
 
@@ -755,6 +785,7 @@ class Track extends DataClass implements Insertable<Track> {
       sortTitle: serializer.fromJson<String>(json['sort_title']),
       sortArtist: serializer.fromJson<String>(json['sort_artist']),
       sortAlbum: serializer.fromJson<String>(json['sort_album']),
+      albumKey: serializer.fromJson<String>(json['album_key']),
     );
   }
   @override
@@ -785,6 +816,7 @@ class Track extends DataClass implements Insertable<Track> {
       'sort_title': serializer.toJson<String>(sortTitle),
       'sort_artist': serializer.toJson<String>(sortArtist),
       'sort_album': serializer.toJson<String>(sortAlbum),
+      'album_key': serializer.toJson<String>(albumKey),
     };
   }
 
@@ -813,6 +845,7 @@ class Track extends DataClass implements Insertable<Track> {
     String? sortTitle,
     String? sortArtist,
     String? sortAlbum,
+    String? albumKey,
   }) => Track(
     id: id ?? this.id,
     path: path ?? this.path,
@@ -838,6 +871,7 @@ class Track extends DataClass implements Insertable<Track> {
     sortTitle: sortTitle ?? this.sortTitle,
     sortArtist: sortArtist ?? this.sortArtist,
     sortAlbum: sortAlbum ?? this.sortAlbum,
+    albumKey: albumKey ?? this.albumKey,
   );
   Track copyWithCompanion(TracksCompanion data) {
     return Track(
@@ -875,6 +909,7 @@ class Track extends DataClass implements Insertable<Track> {
           ? data.sortArtist.value
           : this.sortArtist,
       sortAlbum: data.sortAlbum.present ? data.sortAlbum.value : this.sortAlbum,
+      albumKey: data.albumKey.present ? data.albumKey.value : this.albumKey,
     );
   }
 
@@ -904,7 +939,8 @@ class Track extends DataClass implements Insertable<Track> {
           ..write('tagsOk: $tagsOk, ')
           ..write('sortTitle: $sortTitle, ')
           ..write('sortArtist: $sortArtist, ')
-          ..write('sortAlbum: $sortAlbum')
+          ..write('sortAlbum: $sortAlbum, ')
+          ..write('albumKey: $albumKey')
           ..write(')'))
         .toString();
   }
@@ -935,6 +971,7 @@ class Track extends DataClass implements Insertable<Track> {
     sortTitle,
     sortArtist,
     sortAlbum,
+    albumKey,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -963,7 +1000,8 @@ class Track extends DataClass implements Insertable<Track> {
           other.tagsOk == this.tagsOk &&
           other.sortTitle == this.sortTitle &&
           other.sortArtist == this.sortArtist &&
-          other.sortAlbum == this.sortAlbum);
+          other.sortAlbum == this.sortAlbum &&
+          other.albumKey == this.albumKey);
 }
 
 class TracksCompanion extends UpdateCompanion<Track> {
@@ -991,6 +1029,7 @@ class TracksCompanion extends UpdateCompanion<Track> {
   final Value<String> sortTitle;
   final Value<String> sortArtist;
   final Value<String> sortAlbum;
+  final Value<String> albumKey;
   const TracksCompanion({
     this.id = const Value.absent(),
     this.path = const Value.absent(),
@@ -1016,6 +1055,7 @@ class TracksCompanion extends UpdateCompanion<Track> {
     this.sortTitle = const Value.absent(),
     this.sortArtist = const Value.absent(),
     this.sortAlbum = const Value.absent(),
+    this.albumKey = const Value.absent(),
   });
   TracksCompanion.insert({
     this.id = const Value.absent(),
@@ -1042,6 +1082,7 @@ class TracksCompanion extends UpdateCompanion<Track> {
     required String sortTitle,
     required String sortArtist,
     required String sortAlbum,
+    this.albumKey = const Value.absent(),
   }) : path = Value(path),
        folder = Value(folder),
        size = Value(size),
@@ -1077,6 +1118,7 @@ class TracksCompanion extends UpdateCompanion<Track> {
     Expression<String>? sortTitle,
     Expression<String>? sortArtist,
     Expression<String>? sortAlbum,
+    Expression<String>? albumKey,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1103,6 +1145,7 @@ class TracksCompanion extends UpdateCompanion<Track> {
       if (sortTitle != null) 'sort_title': sortTitle,
       if (sortArtist != null) 'sort_artist': sortArtist,
       if (sortAlbum != null) 'sort_album': sortAlbum,
+      if (albumKey != null) 'album_key': albumKey,
     });
   }
 
@@ -1131,6 +1174,7 @@ class TracksCompanion extends UpdateCompanion<Track> {
     Value<String>? sortTitle,
     Value<String>? sortArtist,
     Value<String>? sortAlbum,
+    Value<String>? albumKey,
   }) {
     return TracksCompanion(
       id: id ?? this.id,
@@ -1157,6 +1201,7 @@ class TracksCompanion extends UpdateCompanion<Track> {
       sortTitle: sortTitle ?? this.sortTitle,
       sortArtist: sortArtist ?? this.sortArtist,
       sortAlbum: sortAlbum ?? this.sortAlbum,
+      albumKey: albumKey ?? this.albumKey,
     );
   }
 
@@ -1235,6 +1280,9 @@ class TracksCompanion extends UpdateCompanion<Track> {
     if (sortAlbum.present) {
       map['sort_album'] = Variable<String>(sortAlbum.value);
     }
+    if (albumKey.present) {
+      map['album_key'] = Variable<String>(albumKey.value);
+    }
     return map;
   }
 
@@ -1264,7 +1312,8 @@ class TracksCompanion extends UpdateCompanion<Track> {
           ..write('tagsOk: $tagsOk, ')
           ..write('sortTitle: $sortTitle, ')
           ..write('sortArtist: $sortArtist, ')
-          ..write('sortAlbum: $sortAlbum')
+          ..write('sortAlbum: $sortAlbum, ')
+          ..write('albumKey: $albumKey')
           ..write(')'))
         .toString();
   }
@@ -1539,6 +1588,274 @@ class TracksFtsCompanion extends UpdateCompanion<TracksFt> {
   }
 }
 
+class AlbumCovers extends Table with TableInfo<AlbumCovers, AlbumCover> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  AlbumCovers(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _albumKeyMeta = const VerificationMeta(
+    'albumKey',
+  );
+  late final GeneratedColumn<String> albumKey = GeneratedColumn<String>(
+    'album_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _fileMeta = const VerificationMeta('file');
+  late final GeneratedColumn<String> file = GeneratedColumn<String>(
+    'file',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _checkedMsMeta = const VerificationMeta(
+    'checkedMs',
+  );
+  late final GeneratedColumn<int> checkedMs = GeneratedColumn<int>(
+    'checked_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [albumKey, file, checkedMs];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'album_covers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AlbumCover> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('album_key')) {
+      context.handle(
+        _albumKeyMeta,
+        albumKey.isAcceptableOrUnknown(data['album_key']!, _albumKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_albumKeyMeta);
+    }
+    if (data.containsKey('file')) {
+      context.handle(
+        _fileMeta,
+        file.isAcceptableOrUnknown(data['file']!, _fileMeta),
+      );
+    }
+    if (data.containsKey('checked_ms')) {
+      context.handle(
+        _checkedMsMeta,
+        checkedMs.isAcceptableOrUnknown(data['checked_ms']!, _checkedMsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_checkedMsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {albumKey};
+  @override
+  AlbumCover map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AlbumCover(
+      albumKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}album_key'],
+      )!,
+      file: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file'],
+      ),
+      checkedMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}checked_ms'],
+      )!,
+    );
+  }
+
+  @override
+  AlbumCovers createAlias(String alias) {
+    return AlbumCovers(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class AlbumCover extends DataClass implements Insertable<AlbumCover> {
+  final String albumKey;
+  final String? file;
+  final int checkedMs;
+  const AlbumCover({
+    required this.albumKey,
+    this.file,
+    required this.checkedMs,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['album_key'] = Variable<String>(albumKey);
+    if (!nullToAbsent || file != null) {
+      map['file'] = Variable<String>(file);
+    }
+    map['checked_ms'] = Variable<int>(checkedMs);
+    return map;
+  }
+
+  AlbumCoversCompanion toCompanion(bool nullToAbsent) {
+    return AlbumCoversCompanion(
+      albumKey: Value(albumKey),
+      file: file == null && nullToAbsent ? const Value.absent() : Value(file),
+      checkedMs: Value(checkedMs),
+    );
+  }
+
+  factory AlbumCover.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AlbumCover(
+      albumKey: serializer.fromJson<String>(json['album_key']),
+      file: serializer.fromJson<String?>(json['file']),
+      checkedMs: serializer.fromJson<int>(json['checked_ms']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'album_key': serializer.toJson<String>(albumKey),
+      'file': serializer.toJson<String?>(file),
+      'checked_ms': serializer.toJson<int>(checkedMs),
+    };
+  }
+
+  AlbumCover copyWith({
+    String? albumKey,
+    Value<String?> file = const Value.absent(),
+    int? checkedMs,
+  }) => AlbumCover(
+    albumKey: albumKey ?? this.albumKey,
+    file: file.present ? file.value : this.file,
+    checkedMs: checkedMs ?? this.checkedMs,
+  );
+  AlbumCover copyWithCompanion(AlbumCoversCompanion data) {
+    return AlbumCover(
+      albumKey: data.albumKey.present ? data.albumKey.value : this.albumKey,
+      file: data.file.present ? data.file.value : this.file,
+      checkedMs: data.checkedMs.present ? data.checkedMs.value : this.checkedMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AlbumCover(')
+          ..write('albumKey: $albumKey, ')
+          ..write('file: $file, ')
+          ..write('checkedMs: $checkedMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(albumKey, file, checkedMs);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AlbumCover &&
+          other.albumKey == this.albumKey &&
+          other.file == this.file &&
+          other.checkedMs == this.checkedMs);
+}
+
+class AlbumCoversCompanion extends UpdateCompanion<AlbumCover> {
+  final Value<String> albumKey;
+  final Value<String?> file;
+  final Value<int> checkedMs;
+  final Value<int> rowid;
+  const AlbumCoversCompanion({
+    this.albumKey = const Value.absent(),
+    this.file = const Value.absent(),
+    this.checkedMs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AlbumCoversCompanion.insert({
+    required String albumKey,
+    this.file = const Value.absent(),
+    required int checkedMs,
+    this.rowid = const Value.absent(),
+  }) : albumKey = Value(albumKey),
+       checkedMs = Value(checkedMs);
+  static Insertable<AlbumCover> custom({
+    Expression<String>? albumKey,
+    Expression<String>? file,
+    Expression<int>? checkedMs,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (albumKey != null) 'album_key': albumKey,
+      if (file != null) 'file': file,
+      if (checkedMs != null) 'checked_ms': checkedMs,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AlbumCoversCompanion copyWith({
+    Value<String>? albumKey,
+    Value<String?>? file,
+    Value<int>? checkedMs,
+    Value<int>? rowid,
+  }) {
+    return AlbumCoversCompanion(
+      albumKey: albumKey ?? this.albumKey,
+      file: file ?? this.file,
+      checkedMs: checkedMs ?? this.checkedMs,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (albumKey.present) {
+      map['album_key'] = Variable<String>(albumKey.value);
+    }
+    if (file.present) {
+      map['file'] = Variable<String>(file.value);
+    }
+    if (checkedMs.present) {
+      map['checked_ms'] = Variable<int>(checkedMs.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AlbumCoversCompanion(')
+          ..write('albumKey: $albumKey, ')
+          ..write('file: $file, ')
+          ..write('checkedMs: $checkedMs, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class Settings extends Table with TableInfo<Settings, Setting> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -1757,9 +2074,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'tracks_by_title',
     'CREATE INDEX tracks_by_title ON tracks (sort_title)',
   );
-  late final Index tracksByAlbum = Index(
-    'tracks_by_album',
-    'CREATE INDEX tracks_by_album ON tracks (sort_album, disc_no, track_no)',
+  late final Index tracksByAlbumKey = Index(
+    'tracks_by_album_key',
+    'CREATE INDEX tracks_by_album_key ON tracks (album_key, disc_no, track_no)',
   );
   late final Index tracksByArtist = Index(
     'tracks_by_artist',
@@ -1768,6 +2085,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index tracksByFolder = Index(
     'tracks_by_folder',
     'CREATE INDEX tracks_by_folder ON tracks (folder)',
+  );
+  late final Index tracksByGenre = Index(
+    'tracks_by_genre',
+    'CREATE INDEX tracks_by_genre ON tracks (genre)',
   );
   late final TracksFts tracksFts = TracksFts(this);
   late final Trigger tracksFtsInsert = Trigger(
@@ -1779,9 +2100,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'tracks_fts_delete',
   );
   late final Trigger tracksFtsUpdate = Trigger(
-    'CREATE TRIGGER tracks_fts_update AFTER UPDATE ON tracks BEGIN INSERT INTO tracks_fts (tracks_fts, "rowid", title, artist, album) VALUES (\'delete\', old.id, old.title, old.artist, old.album);INSERT INTO tracks_fts ("rowid", title, artist, album) VALUES (new.id, new.title, new.artist, new.album);END',
+    'CREATE TRIGGER tracks_fts_update AFTER UPDATE OF title, artist, album ON tracks BEGIN INSERT INTO tracks_fts (tracks_fts, "rowid", title, artist, album) VALUES (\'delete\', old.id, old.title, old.artist, old.album);INSERT INTO tracks_fts ("rowid", title, artist, album) VALUES (new.id, new.title, new.artist, new.album);END',
     'tracks_fts_update',
   );
+  late final AlbumCovers albumCovers = AlbumCovers(this);
   late final Settings settings = Settings(this);
   Selectable<Track> allTracks() {
     return customSelect(
@@ -1824,12 +2146,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
 
   Selectable<AlbumListResult> albumList() {
     return customSelect(
-      'SELECT sort_album, MIN(album) AS album, COALESCE(MIN(album_artist), MIN(artist)) AS artist, COUNT(*) AS tracks, MAX(year) AS year FROM tracks GROUP BY sort_album, COALESCE(album_artist, \'\') ORDER BY sort_album',
+      'SELECT album_key, MIN(album) AS album, CASE WHEN MIN(album_artist) IS NOT NULL THEN MIN(album_artist) WHEN COUNT(DISTINCT sort_artist) > 1 THEN NULL ELSE MIN(artist) END AS artist, COUNT(*) AS tracks, MAX(year) AS year FROM tracks WHERE album_key <> \'\' GROUP BY album_key ORDER BY MIN(sort_album), album_key',
       variables: [],
       readsFrom: {this.tracks},
     ).map(
       (QueryRow row) => AlbumListResult(
-        sortAlbum: row.read<String>('sort_album'),
+        albumKey: row.read<String>('album_key'),
         album: row.readNullable<String>('album'),
         artist: row.readNullable<String>('artist'),
         tracks: row.read<int>('tracks'),
@@ -1838,9 +2160,33 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     );
   }
 
+  Selectable<SearchAlbumsResult> searchAlbums(String pattern, int limit) {
+    return customSelect(
+      'SELECT album_key, MIN(album) AS album, CASE WHEN MIN(album_artist) IS NOT NULL THEN MIN(album_artist) WHEN COUNT(DISTINCT sort_artist) > 1 THEN NULL ELSE MIN(artist) END AS artist, COUNT(*) AS tracks, MAX(year) AS year FROM tracks WHERE album_key <> \'\' AND sort_album LIKE ?1 GROUP BY album_key ORDER BY MIN(sort_album), album_key LIMIT ?2',
+      variables: [Variable<String>(pattern), Variable<int>(limit)],
+      readsFrom: {this.tracks},
+    ).map(
+      (QueryRow row) => SearchAlbumsResult(
+        albumKey: row.read<String>('album_key'),
+        album: row.readNullable<String>('album'),
+        artist: row.readNullable<String>('artist'),
+        tracks: row.read<int>('tracks'),
+        year: row.readNullable<int>('year'),
+      ),
+    );
+  }
+
+  Selectable<Track> albumTracks(String albumKey) {
+    return customSelect(
+      'SELECT * FROM tracks WHERE album_key = ?1 ORDER BY disc_no, track_no, sort_title, id',
+      variables: [Variable<String>(albumKey)],
+      readsFrom: {this.tracks},
+    ).asyncMap(this.tracks.mapFromRow);
+  }
+
   Selectable<ArtistListResult> artistList() {
     return customSelect(
-      'SELECT sort_artist, MIN(artist) AS artist, COUNT(*) AS tracks, COUNT(DISTINCT sort_album) AS albums FROM tracks GROUP BY sort_artist ORDER BY sort_artist',
+      'SELECT sort_artist, MIN(artist) AS artist, COUNT(*) AS tracks, COUNT(DISTINCT album_key) AS albums FROM tracks GROUP BY sort_artist ORDER BY sort_artist = \'\', sort_artist',
       variables: [],
       readsFrom: {this.tracks},
     ).map(
@@ -1853,15 +2199,114 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     );
   }
 
+  Selectable<SearchArtistsResult> searchArtists(String pattern, int limit) {
+    return customSelect(
+      'SELECT sort_artist, MIN(artist) AS artist, COUNT(*) AS tracks, COUNT(DISTINCT album_key) AS albums FROM tracks WHERE sort_artist <> \'\' AND sort_artist LIKE ?1 GROUP BY sort_artist ORDER BY sort_artist LIMIT ?2',
+      variables: [Variable<String>(pattern), Variable<int>(limit)],
+      readsFrom: {this.tracks},
+    ).map(
+      (QueryRow row) => SearchArtistsResult(
+        sortArtist: row.read<String>('sort_artist'),
+        artist: row.readNullable<String>('artist'),
+        tracks: row.read<int>('tracks'),
+        albums: row.read<int>('albums'),
+      ),
+    );
+  }
+
+  Selectable<Track> artistTracks(String sortArtist) {
+    return customSelect(
+      'SELECT * FROM tracks WHERE sort_artist = ?1 ORDER BY sort_album, disc_no, track_no, sort_title, id',
+      variables: [Variable<String>(sortArtist)],
+      readsFrom: {this.tracks},
+    ).asyncMap(this.tracks.mapFromRow);
+  }
+
   Selectable<FolderListResult> folderList() {
     return customSelect(
-      'SELECT folder, COUNT(*) AS tracks FROM tracks GROUP BY folder ORDER BY folder',
+      'SELECT folder, COUNT(*) AS tracks FROM tracks GROUP BY folder ORDER BY folder COLLATE NOCASE',
       variables: [],
       readsFrom: {this.tracks},
     ).map(
       (QueryRow row) => FolderListResult(
         folder: row.read<String>('folder'),
         tracks: row.read<int>('tracks'),
+      ),
+    );
+  }
+
+  Selectable<Track> folderTracks(String folder) {
+    return customSelect(
+      'SELECT * FROM tracks WHERE folder = ?1 ORDER BY path COLLATE NOCASE',
+      variables: [Variable<String>(folder)],
+      readsFrom: {this.tracks},
+    ).asyncMap(this.tracks.mapFromRow);
+  }
+
+  Selectable<GenreListResult> genreList() {
+    return customSelect(
+      'SELECT COALESCE(genre, \'\') AS genre, COUNT(*) AS tracks FROM tracks GROUP BY COALESCE(genre, \'\') ORDER BY COALESCE(genre, \'\') = \'\', COALESCE(genre, \'\') COLLATE NOCASE',
+      variables: [],
+      readsFrom: {this.tracks},
+    ).map(
+      (QueryRow row) => GenreListResult(
+        genre: row.read<String>('genre'),
+        tracks: row.read<int>('tracks'),
+      ),
+    );
+  }
+
+  Selectable<Track> genreTracks(String genre) {
+    return customSelect(
+      'SELECT * FROM tracks WHERE COALESCE(genre, \'\') = ?1 ORDER BY sort_title, id',
+      variables: [Variable<String>(genre)],
+      readsFrom: {this.tracks},
+    ).asyncMap(this.tracks.mapFromRow);
+  }
+
+  Selectable<CoverFilesResult> coverFiles() {
+    return customSelect(
+      'SELECT album_key, file FROM album_covers WHERE file IS NOT NULL',
+      variables: [],
+      readsFrom: {this.albumCovers},
+    ).map(
+      (QueryRow row) => CoverFilesResult(
+        albumKey: row.read<String>('album_key'),
+        file: row.readNullable<String>('file'),
+      ),
+    );
+  }
+
+  Selectable<AlbumsWithoutCoverCheckResult> albumsWithoutCoverCheck() {
+    return customSelect(
+      'SELECT t.album_key, MIN(t.folder) AS folder FROM tracks AS t LEFT JOIN album_covers AS c ON c.album_key = t.album_key WHERE t.album_key <> \'\' AND c.album_key IS NULL GROUP BY t.album_key',
+      variables: [],
+      readsFrom: {this.tracks, this.albumCovers},
+    ).map(
+      (QueryRow row) => AlbumsWithoutCoverCheckResult(
+        albumKey: row.read<String>('album_key'),
+        folder: row.readNullable<String>('folder'),
+      ),
+    );
+  }
+
+  Selectable<String> albumSamplePaths(String albumKey) {
+    return customSelect(
+      'SELECT path FROM tracks WHERE album_key = ?1 ORDER BY disc_no, track_no, path LIMIT 3',
+      variables: [Variable<String>(albumKey)],
+      readsFrom: {this.tracks},
+    ).map((QueryRow row) => row.read<String>('path'));
+  }
+
+  Selectable<OrphanCoversResult> orphanCovers() {
+    return customSelect(
+      'SELECT album_key, file FROM album_covers WHERE album_key NOT IN (SELECT album_key FROM tracks)',
+      variables: [],
+      readsFrom: {this.albumCovers, this.tracks},
+    ).map(
+      (QueryRow row) => OrphanCoversResult(
+        albumKey: row.read<String>('album_key'),
+        file: row.readNullable<String>('file'),
       ),
     );
   }
@@ -1881,13 +2326,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     tracks,
     tracksByTitle,
-    tracksByAlbum,
+    tracksByAlbumKey,
     tracksByArtist,
     tracksByFolder,
+    tracksByGenre,
     tracksFts,
     tracksFtsInsert,
     tracksFtsDelete,
     tracksFtsUpdate,
+    albumCovers,
     settings,
   ];
   @override
@@ -1941,6 +2388,7 @@ typedef $TracksCreateCompanionBuilder = TracksCompanion Function({
   required String sortTitle,
   required String sortArtist,
   required String sortAlbum,
+  Value<String> albumKey,
 });
 typedef $TracksUpdateCompanionBuilder = TracksCompanion Function({
   Value<int> id,
@@ -1967,6 +2415,7 @@ typedef $TracksUpdateCompanionBuilder = TracksCompanion Function({
   Value<String> sortTitle,
   Value<String> sortArtist,
   Value<String> sortAlbum,
+  Value<String> albumKey,
 });
 
 class $TracksFilterComposer extends Composer<_$AppDatabase, Tracks> {
@@ -2094,6 +2543,11 @@ class $TracksFilterComposer extends Composer<_$AppDatabase, Tracks> {
 
   ColumnFilters<String> get sortAlbum => $composableBuilder(
     column: $table.sortAlbum,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get albumKey => $composableBuilder(
+    column: $table.albumKey,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2225,6 +2679,11 @@ class $TracksOrderingComposer extends Composer<_$AppDatabase, Tracks> {
     column: $table.sortAlbum,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get albumKey => $composableBuilder(
+    column: $table.albumKey,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $TracksAnnotationComposer extends Composer<_$AppDatabase, Tracks> {
@@ -2316,6 +2775,9 @@ class $TracksAnnotationComposer extends Composer<_$AppDatabase, Tracks> {
 
   GeneratedColumn<String> get sortAlbum =>
       $composableBuilder(column: $table.sortAlbum, builder: (column) => column);
+
+  GeneratedColumn<String> get albumKey =>
+      $composableBuilder(column: $table.albumKey, builder: (column) => column);
 }
 
 class $TracksTableManager
@@ -2370,6 +2832,7 @@ class $TracksTableManager
                 Value<String> sortTitle = const Value.absent(),
                 Value<String> sortArtist = const Value.absent(),
                 Value<String> sortAlbum = const Value.absent(),
+                Value<String> albumKey = const Value.absent(),
               }) => TracksCompanion(
                 id: id,
                 path: path,
@@ -2395,6 +2858,7 @@ class $TracksTableManager
                 sortTitle: sortTitle,
                 sortArtist: sortArtist,
                 sortAlbum: sortAlbum,
+                albumKey: albumKey,
               ),
           createCompanionCallback:
               ({
@@ -2422,6 +2886,7 @@ class $TracksTableManager
                 required String sortTitle,
                 required String sortArtist,
                 required String sortAlbum,
+                Value<String> albumKey = const Value.absent(),
               }) => TracksCompanion.insert(
                 id: id,
                 path: path,
@@ -2447,6 +2912,7 @@ class $TracksTableManager
                 sortTitle: sortTitle,
                 sortArtist: sortArtist,
                 sortAlbum: sortAlbum,
+                albumKey: albumKey,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -2635,6 +3101,168 @@ typedef $TracksFtsProcessedTableManager =
       TracksFt,
       PrefetchHooks Function()
     >;
+typedef $AlbumCoversCreateCompanionBuilder = AlbumCoversCompanion Function({
+  required String albumKey,
+  Value<String?> file,
+  required int checkedMs,
+  Value<int> rowid,
+});
+typedef $AlbumCoversUpdateCompanionBuilder = AlbumCoversCompanion Function({
+  Value<String> albumKey,
+  Value<String?> file,
+  Value<int> checkedMs,
+  Value<int> rowid,
+});
+
+class $AlbumCoversFilterComposer extends Composer<_$AppDatabase, AlbumCovers> {
+  $AlbumCoversFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get albumKey => $composableBuilder(
+    column: $table.albumKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get file => $composableBuilder(
+    column: $table.file,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get checkedMs => $composableBuilder(
+    column: $table.checkedMs,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $AlbumCoversOrderingComposer
+    extends Composer<_$AppDatabase, AlbumCovers> {
+  $AlbumCoversOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get albumKey => $composableBuilder(
+    column: $table.albumKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get file => $composableBuilder(
+    column: $table.file,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get checkedMs => $composableBuilder(
+    column: $table.checkedMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $AlbumCoversAnnotationComposer
+    extends Composer<_$AppDatabase, AlbumCovers> {
+  $AlbumCoversAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get albumKey =>
+      $composableBuilder(column: $table.albumKey, builder: (column) => column);
+
+  GeneratedColumn<String> get file =>
+      $composableBuilder(column: $table.file, builder: (column) => column);
+
+  GeneratedColumn<int> get checkedMs =>
+      $composableBuilder(column: $table.checkedMs, builder: (column) => column);
+}
+
+class $AlbumCoversTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          AlbumCovers,
+          AlbumCover,
+          $AlbumCoversFilterComposer,
+          $AlbumCoversOrderingComposer,
+          $AlbumCoversAnnotationComposer,
+          $AlbumCoversCreateCompanionBuilder,
+          $AlbumCoversUpdateCompanionBuilder,
+          (AlbumCover, BaseReferences<_$AppDatabase, AlbumCovers, AlbumCover>),
+          AlbumCover,
+          PrefetchHooks Function()
+        > {
+  $AlbumCoversTableManager(_$AppDatabase db, AlbumCovers table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $AlbumCoversFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $AlbumCoversOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $AlbumCoversAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> albumKey = const Value.absent(),
+                Value<String?> file = const Value.absent(),
+                Value<int> checkedMs = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AlbumCoversCompanion(
+                albumKey: albumKey,
+                file: file,
+                checkedMs: checkedMs,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String albumKey,
+                Value<String?> file = const Value.absent(),
+                required int checkedMs,
+                Value<int> rowid = const Value.absent(),
+              }) => AlbumCoversCompanion.insert(
+                albumKey: albumKey,
+                file: file,
+                checkedMs: checkedMs,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<AlbumCovers, AlbumCover>(table),
+                  BaseReferences<_$AppDatabase, AlbumCovers, AlbumCover>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $AlbumCoversProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      AlbumCovers,
+      AlbumCover,
+      $AlbumCoversFilterComposer,
+      $AlbumCoversOrderingComposer,
+      $AlbumCoversAnnotationComposer,
+      $AlbumCoversCreateCompanionBuilder,
+      $AlbumCoversUpdateCompanionBuilder,
+      (AlbumCover, BaseReferences<_$AppDatabase, AlbumCovers, AlbumCover>),
+      AlbumCover,
+      PrefetchHooks Function()
+    >;
 typedef $SettingsCreateCompanionBuilder = SettingsCompanion Function({
   required String name,
   required String value,
@@ -2778,6 +3406,8 @@ class $AppDatabaseManager {
   $TracksTableManager get tracks => $TracksTableManager(_db, _db.tracks);
   $TracksFtsTableManager get tracksFts =>
       $TracksFtsTableManager(_db, _db.tracksFts);
+  $AlbumCoversTableManager get albumCovers =>
+      $AlbumCoversTableManager(_db, _db.albumCovers);
   $SettingsTableManager get settings =>
       $SettingsTableManager(_db, _db.settings);
 }
@@ -2796,13 +3426,28 @@ class TrackStampsResult {
 }
 
 class AlbumListResult {
-  final String sortAlbum;
+  final String albumKey;
   final String? album;
   final String? artist;
   final int tracks;
   final int? year;
   AlbumListResult({
-    required this.sortAlbum,
+    required this.albumKey,
+    this.album,
+    this.artist,
+    required this.tracks,
+    this.year,
+  });
+}
+
+class SearchAlbumsResult {
+  final String albumKey;
+  final String? album;
+  final String? artist;
+  final int tracks;
+  final int? year;
+  SearchAlbumsResult({
+    required this.albumKey,
     this.album,
     this.artist,
     required this.tracks,
@@ -2823,8 +3468,45 @@ class ArtistListResult {
   });
 }
 
+class SearchArtistsResult {
+  final String sortArtist;
+  final String? artist;
+  final int tracks;
+  final int albums;
+  SearchArtistsResult({
+    required this.sortArtist,
+    this.artist,
+    required this.tracks,
+    required this.albums,
+  });
+}
+
 class FolderListResult {
   final String folder;
   final int tracks;
   FolderListResult({required this.folder, required this.tracks});
+}
+
+class GenreListResult {
+  final String genre;
+  final int tracks;
+  GenreListResult({required this.genre, required this.tracks});
+}
+
+class CoverFilesResult {
+  final String albumKey;
+  final String? file;
+  CoverFilesResult({required this.albumKey, this.file});
+}
+
+class AlbumsWithoutCoverCheckResult {
+  final String albumKey;
+  final String? folder;
+  AlbumsWithoutCoverCheckResult({required this.albumKey, this.folder});
+}
+
+class OrphanCoversResult {
+  final String albumKey;
+  final String? file;
+  OrphanCoversResult({required this.albumKey, this.file});
 }

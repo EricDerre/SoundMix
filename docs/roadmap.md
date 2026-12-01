@@ -45,7 +45,23 @@ Etapas (começada em 27/11/2026):
    - o mini-player voltou ao reabrir;
    - o pausar pela notificação funcionou;
    - nenhum erro no log.
-3. [ ] **Biblioteca:** varredura incremental (MediaStore no Android, pastas no Windows), capas em cache, abas (Músicas, Álbuns, Artistas, Pastas, Gêneros) e busca.
+3. [x] **Biblioteca:** varredura incremental (MediaStore no Android, pastas no Windows), capas em cache, abas (Músicas, Álbuns, Artistas, Pastas, Gêneros) e busca.
+
+   ✅ 01/12/2026. O que entrou:
+   - banco v2 (chave de álbum e capas), com a migração testada e já aplicada no banco real do celular;
+   - capas por álbum, em duas miniaturas;
+   - as cinco abas, as páginas de álbum, artista, pasta e gênero, e a busca sem acentos;
+   - pastas da biblioteca e "Reler a biblioteca" nos Ajustes;
+   - o medidor de quadros (`SOUNDMIX_FRAME_STATS`).
+
+   No celular, com a biblioteca real (406 arquivos, 163 álbuns):
+   - abrir o app confere tudo em 0,26 s;
+   - reler tudo leva 3,4 s nas tags (4 isolates) e 20–27 s nas capas (153 achadas);
+   - a rolagem com capas perde 0–3% dos quadros na lista e 0–4% na grade.
+
+   Pendente:
+   - capas mais rápidas: ~0,65 s por álbum em Dart puro; dá para usar a decodificação nativa ou as miniaturas do próprio Android;
+   - testar o seletor de pastas no Windows.
 4. [ ] **Player e filas:**
    - filas estilo Musicolet e gapless;
    - retomar de onde parou, aleatório e repetir;

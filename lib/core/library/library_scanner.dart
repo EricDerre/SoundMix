@@ -49,7 +49,8 @@ class LibraryScanner {
 
   final int Function() _nowMs;
 
-  Future<ScanResult> scan({void Function(int done, int total)? onProgress}) async {
+  /// Com [force], lê de novo as tags de todos os arquivos (reler a biblioteca).
+  Future<ScanResult> scan({bool force = false, void Function(int done, int total)? onProgress}) async {
     final sw = Stopwatch()..start();
     final files = await source.listFiles();
     final known = {for (final k in await db.trackStamps().get()) k.path: k};
@@ -59,7 +60,7 @@ class LibraryScanner {
     for (final f in files) {
       seen.add(f.path);
       final k = known[f.path];
-      if (k == null || k.size != f.size || k.modifiedMs != f.modifiedMs) changed.add(f);
+      if (force || k == null || k.size != f.size || k.modifiedMs != f.modifiedMs) changed.add(f);
     }
     final removed = [for (final k in known.values) if (!seen.contains(k.path)) k.id];
 
@@ -116,5 +117,6 @@ TracksCompanion trackRow(SourceFile f, TrackTags t, {required int nowMs}) {
     sortTitle: sortKey(title),
     sortArtist: sortKey(artist),
     sortAlbum: sortKey(album),
+    albumKey: Value(albumKey(album: album, albumArtist: ok ? t.albumArtist : null, folder: f.folder)),
   );
 }

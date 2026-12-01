@@ -4,10 +4,13 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'audio/audio_engine.dart';
 import 'db/app_database.dart';
 import 'library/audio_metadata_tag_reader.dart';
+import 'library/cover_extractor.dart';
+import 'library/cover_store.dart';
 import 'library/folder_source.dart';
 import 'library/library_scanner.dart';
 import 'library/library_source.dart';
@@ -33,4 +36,17 @@ final libraryScannerProvider = Provider<LibraryScanner>((ref) => LibraryScanner(
       db: ref.watch(databaseProvider),
       source: ref.watch(librarySourceProvider),
       reader: ref.watch(tagReaderProvider),
+    ));
+
+/// A pasta das capas, dentro da pasta de dados do app.
+Future<Directory> coverDirectory() async =>
+    Directory('${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}covers');
+
+final coverExtractorProvider =
+    Provider<CoverExtractor>((ref) => DartCoverExtractor(folderImages: !Platform.isAndroid));
+
+final coverStoreProvider = Provider<CoverStore>((ref) => CoverStore(
+      db: ref.watch(databaseProvider),
+      extractor: ref.watch(coverExtractorProvider),
+      directory: coverDirectory,
     ));

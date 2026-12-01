@@ -14,9 +14,12 @@ import 'package:soundmix/app/app.dart';
 import 'package:soundmix/app/home_shell.dart';
 import 'package:soundmix/core/audio/mpv_audio_engine.dart';
 import 'package:soundmix/core/db/app_database.dart';
+import 'package:soundmix/core/library/cover_extractor.dart';
+import 'package:soundmix/core/library/cover_store.dart';
 import 'package:soundmix/core/library/folder_source.dart';
 import 'package:soundmix/core/providers.dart';
 import 'package:soundmix/features/library/library_providers.dart';
+import 'package:soundmix/features/library/library_tabs.dart';
 import 'package:soundmix/features/library/track_row.dart';
 
 String get _media =>
@@ -35,12 +38,17 @@ void main() {
     final dbFile = File('${Directory.systemTemp.path}\\soundmix_it_${DateTime.now().millisecondsSinceEpoch}.sqlite');
     final db = AppDatabase(NativeDatabase.createInBackground(dbFile));
     final engine = await MpvAudioEngine.create(audioDriver: 'null');
+    final covers = Directory(
+        '${Directory.systemTemp.path}${Platform.pathSeparator}soundmix_it_covers_${DateTime.now().millisecondsSinceEpoch}');
+    final coverStore = CoverStore(db: db, extractor: DartCoverExtractor(folderImages: true), directory: () async => covers);
 
     await tester.pumpWidget(ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(db),
         audioEngineProvider.overrideWithValue(engine),
         librarySourceProvider.overrideWithValue(FolderSource(() async => [_media])),
+        coverStoreProvider.overrideWithValue(coverStore),
+        coverDirPathProvider.overrideWith((ref) async => covers.path),
       ],
       child: const SoundMixApp(),
     ));
@@ -56,6 +64,13 @@ void main() {
     final tracks = await db.allTracks().get();
     expect(tracks, isNotEmpty);
     debugPrint('IT: ${tracks.length} faixas; primeira: ${tracks.first.title} (${tracks.first.format})');
+    final coverFiles = await db.coverFiles().get();
+    final albums = await db.albumList().get();
+    debugPrint('IT: ${albums.length} álbuns, ${coverFiles.length} com capa');
+    expect(coverFiles, isNotEmpty, reason: 'os .opus do álbum de teste têm capa embutida');
+    for (final c in coverFiles) {
+      expect(File(CoverStore.path(covers.path, c.file!, large: true)).existsSync(), isTrue);
+    }
 
     await tester.tap(find.text(tracks.first.title).first);
     await _waitFor(tester, () => engine.state.playing, 'tocando');
@@ -69,10 +84,15 @@ void main() {
     await tester.tap(find.byTooltip('Pausar'));
     await _waitFor(tester, () => !engine.state.playing, 'pausado');
 
+    // A aba Álbuns mostra as capas da grade.
+    await tester.tap(find.text('Álbuns'));
+    await _waitFor(tester, () => find.byType(AlbumTile).evaluate().isNotEmpty, 'álbuns na grade');
+
     await tester.pumpWidget(const SizedBox());
     await engine.dispose();
     await db.close();
     dbFile.deleteSync();
+    covers.deleteSync(recursive: true);
   });
 }
 

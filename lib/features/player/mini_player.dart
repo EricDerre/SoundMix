@@ -2,6 +2,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../library/cover_image.dart';
 import 'player_controller.dart';
 
 /// Barra do que está tocando, embaixo de todas as telas. Some sem música.
@@ -25,7 +26,9 @@ class MiniPlayer extends ConsumerWidget {
             height: 64,
             child: Row(
               children: [
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
+                AlbumArt(albumKey: track.albumKey, size: 44, radius: 6),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,

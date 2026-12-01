@@ -35,6 +35,21 @@ String sortKey(String? text) {
   return out.toString();
 }
 
+/// Identidade do álbum (banco v2): nome do álbum + artista do álbum. Sem o
+/// artista do álbum, a pasta separa álbuns de mesmo nome ("Greatest Hits" de
+/// artistas diferentes) e mantém juntas as coletâneas sem essa tag.
+/// Vazio = faixa sem álbum.
+String albumKey({String? album, String? albumArtist, required String folder}) {
+  final name = sortKey(album);
+  if (name.isEmpty) return '';
+  final by = sortKey(albumArtist);
+  return '$name\u0001${by.isNotEmpty ? by : folder.toLowerCase()}';
+}
+
+/// Padrão do LIKE para buscar em chaves de ordenação (sem acentos): "%texto%",
+/// sem os curingas que a pessoa tenha digitado.
+String likePattern(String input) => '%${sortKey(input).replaceAll(RegExp('[%_]'), '')}%';
+
 /// Consulta do FTS5 para o que a pessoa digitou: cada palavra vira um prefixo
 /// entre aspas ("cora" acha "coração") e todas precisam aparecer. Devolve
 /// vazio se não sobrar nenhuma palavra.

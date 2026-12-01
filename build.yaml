@@ -5,6 +5,9 @@ targets:
     builders:
       drift_dev:
         options:
+          # Para `dart run drift_dev make-migrations` (fotos do esquema e testes de migração).
+          databases:
+            app_database: lib/core/db/app_database.dart
           sql:
             dialect: sqlite
             options:

@@ -6,18 +6,24 @@ import 'package:soundmix/core/text/sort_key.dart';
 
 import 'fakes.dart';
 
-TracksCompanion _row(String path, String title, {String? artist, int addedMs = 1}) => TracksCompanion.insert(
+TracksCompanion _row(String path, String title,
+        {String? artist, String? album, String? albumArtist, String? genre, String folder = '/m', int addedMs = 1}) =>
+    TracksCompanion.insert(
       path: path,
-      folder: '/m',
+      folder: folder,
       size: 10,
       modifiedMs: 1,
       addedMs: addedMs,
       format: 'opus',
       title: title,
       artist: Value(artist),
+      album: Value(album),
+      albumArtist: Value(albumArtist),
+      genre: Value(genre),
       sortTitle: sortKey(title),
       sortArtist: sortKey(artist),
-      sortAlbum: '',
+      sortAlbum: sortKey(album),
+      albumKey: Value(albumKey(album: album, albumArtist: albumArtist, folder: folder)),
     );
 
 void main() {
@@ -66,5 +72,28 @@ void main() {
     await db.putSetting('theme', 'dark');
     await db.putSetting('theme', 'light');
     expect(await db.setting('theme'), 'light');
+  });
+
+  test('álbuns: coletânea sem artista do álbum vira "vários artistas"', () async {
+    await db.upsertTracks([
+      _row('/c/1', 'Um', artist: 'Ana', album: 'Coletânea', folder: '/c'),
+      _row('/c/2', 'Dois', artist: 'Bia', album: 'Coletânea', folder: '/c'),
+      _row('/d/1', 'Três', artist: 'Caio', album: 'Disco', albumArtist: 'Caio', folder: '/d'),
+    ]);
+    final albums = await db.albumList().get();
+    expect(albums.map((a) => (a.album, a.artist, a.tracks)), [('Coletânea', null, 2), ('Disco', 'Caio', 1)]);
+    final tracks = await db.albumTracks(albums.first.albumKey).get();
+    expect(tracks.map((t) => t.title).toSet(), {'Um', 'Dois'});
+  });
+
+  test('gêneros e busca de álbuns e artistas sem acento', () async {
+    await db.upsertTracks([
+      _row('/m/1', 'Um', artist: 'João', album: 'Coração', genre: 'MPB'),
+      _row('/m/2', 'Dois', artist: 'Ana'),
+    ]);
+    final genres = await db.genreList().get();
+    expect(genres.map((g) => (g.genre, g.tracks)), [('MPB', 1), ('', 1)]);
+    expect((await db.searchAlbums(likePattern('coracao'), 10).get()).single.album, 'Coração');
+    expect((await db.searchArtists(likePattern('JOAO'), 10).get()).single.artist, 'João');
   });
 }

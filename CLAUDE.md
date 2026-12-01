@@ -45,12 +45,17 @@ O app fica na raiz do repositório (`pubspec.yaml`, `lib/`, `android/`, `windows
 - `lib/app/` — a moldura: tema, navegação entre as áreas e o lugar do mini-player.
 - `lib/core/` — tudo que não é tela:
   - `audio/`: `AudioEngine` e `MpvAudioEngine`;
-  - `db/`: `library.drift` e `AppDatabase`;
-  - `library/`: `LibrarySource` (MediaStore ou pastas), `TagReader` e a varredura incremental;
-  - `settings/` e `text/` (ordenação e busca);
+  - `db/`: `library.drift`, `AppDatabase` e as migrações;
+  - `library/`:
+    - `LibrarySource`: MediaStore ou pastas;
+    - `TagReader`;
+    - a varredura incremental;
+    - capas: `CoverExtractor` e `CoverStore`, uma por álbum, em miniaturas de 128 e 512 px;
+  - `settings/` e `text/` (ordenação, chave de álbum e busca);
+  - `diagnostics/`: o medidor de quadros;
   - `providers.dart`: os serviços entregues às telas pelo Riverpod.
 
-  Tudo que depende de plataforma ou de biblioteca nativa fica atrás de uma interface, com implementações por plataforma. As interfaces que já existem são `AudioEngine`, `TagReader` e `LibrarySource`; as próximas serão `Downloader`, `Recognizer`, `StemSeparator` e `SyncTransport`. Trocar um motor não pode exigir mexer nas telas.
+  Tudo que depende de plataforma ou de biblioteca nativa fica atrás de uma interface, com implementações por plataforma. As interfaces que já existem são `AudioEngine`, `TagReader`, `LibrarySource` e `CoverExtractor`; as próximas serão `Downloader`, `Recognizer`, `StemSeparator` e `SyncTransport`. Trocar um motor não pode exigir mexer nas telas.
 - `lib/features/<área>/` — telas e estado por área. Hoje: `library`, `player` e `settings`. Depois: `downloader`, `recognition`, `studio` e `sync`.
 - `native/` — C/C++ compartilhado via FFI (DSP do Studio etc.); ainda não existe.
 - **Android:** o motor do Flutter nasce com o processo (`SoundMixApplication.kt`) e fica guardado. A `MainActivity` só se liga a ele, então a música continua depois do "Voltar" e de tirar o app dos recentes.
@@ -59,6 +64,14 @@ O app fica na raiz do repositório (`pubspec.yaml`, `lib/`, `android/`, `windows
 ### Comandos
 
 - `dart run build_runner build`: rodar depois de mudar `lib/core/db/library.drift`.
+- **Mudou o esquema do banco?**
+  1. suba o `schemaVersion`;
+  2. rode `dart run drift_dev make-migrations`, que guarda a foto em `drift_schemas/` e gera os passos e os testes;
+  3. escreva o passo em `app_database.dart`;
+  4. rode `flutter test test/drift`.
+
+  Nunca edite uma foto de versão já lançada.
+- **Desempenho no celular:** compile com `flutter build apk --profile --target-platform android-arm64 --dart-define=SOUNDMIX_FRAME_STATS=true`. Role com `adb shell input swipe` e leia `adb logcat -s flutter | grep "SoundMix quadros"`.
 - `flutter test`: testes de lógica e de tela, sem som e sem arquivos.
 - `flutter test integration_test -d windows`: o app de verdade com o mpv, lendo a pasta de teste `develop\tmp\s3-media`.
 - `flutter run -d windows` e `flutter build apk --release --target-platform android-arm64`.
@@ -115,3 +128,9 @@ O app fica na raiz do repositório (`pubspec.yaml`, `lib/`, `android/`, `windows
   - use `pumpAndSettle` com limite curto, porque uma barra de progresso sem fim faz ele esperar 10 minutos;
   - se um `flutter test` for interrompido, sobra um `flutter_tester.exe` segurando o `build\native_assets\windows\sqlite3.dll`, e o teste seguinte falha ao apagar o arquivo. Encerre o processo.
 - O `drift` exporta `isNull`/`isNotNull`, que conflitam com os do `flutter_test`: nos testes, use `import 'package:drift/drift.dart' hide isNull, isNotNull;`.
+- O drift cria uma classe de dados para cada tabela (`album_covers` → `AlbumCover`). Não dê esse nome a widgets: a capa na tela é `AlbumArt`.
+- O banco de teste que o `SchemaVerifier` do drift monta não cria os gatilhos. Para um teste de migração fiel, recrie-os a partir da foto em `drift_schemas/` (ver `test/drift/app_database/migration_test.dart`).
+- No Riverpod 3, `ProviderListenable` e outros tipos avançados vêm de `package:flutter_riverpod/misc.dart`.
+- **Capas no Android:**
+  - ler `cover.jpg` da pasta exigiria `READ_MEDIA_IMAGES`, então lá só vale a capa embutida;
+  - extrair em Dart puro custa ~0,65 s por álbum em cada isolate, ou seja, 20–27 s para 163 álbuns na primeira vez.

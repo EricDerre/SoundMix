@@ -10,6 +10,7 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 
 import 'app/app.dart';
 import 'core/audio/mpv_audio_engine.dart';
+import 'core/diagnostics/frame_stats.dart';
 import 'core/db/app_database.dart';
 import 'core/providers.dart';
 
@@ -25,4 +26,5 @@ Future<void> main() async {
     ],
     child: const SoundMixApp(),
   ));
+  FrameStats.install();
 }

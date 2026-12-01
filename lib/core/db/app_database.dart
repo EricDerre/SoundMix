@@ -4,6 +4,9 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../text/sort_key.dart';
+import 'app_database.steps.dart';
+
 part 'app_database.g.dart';
 
 @DriftDatabase(include: {'library.drift'})
@@ -18,15 +21,44 @@ class AppDatabase extends _$AppDatabase {
       ));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: stepByStep(
+          // v2: chave de álbum, tabela de capas, índices novos e o gatilho da
+          // busca só para título, artista e álbum.
+          from1To2: (m, schema) async {
+            await m.addColumn(schema.tracks, schema.tracks.albumKey);
+            await m.createTable(schema.albumCovers);
+            await m.drop(Index('tracks_by_album', ''));
+            await m.createIndex(schema.tracksByAlbumKey);
+            await m.createIndex(schema.tracksByGenre);
+            await m.drop(tracksFtsUpdate);
+            await m.createTrigger(tracksFtsUpdate);
+            await _fillAlbumKeys();
+          },
+        ),
         beforeOpen: (details) async {
           await customStatement('PRAGMA journal_mode = WAL');
           await customStatement('PRAGMA synchronous = NORMAL');
         },
       );
+
+  /// Calcula a chave de álbum das faixas que já estavam no banco (migração 1→2).
+  Future<void> _fillAlbumKeys() async {
+    final rows = await customSelect('SELECT id, album, album_artist, folder FROM tracks').get();
+    await batch((b) {
+      for (final r in rows) {
+        final key = albumKey(
+          album: r.read<String?>('album'),
+          albumArtist: r.read<String?>('album_artist'),
+          folder: r.read<String>('folder'),
+        );
+        b.customStatement('UPDATE tracks SET album_key = ? WHERE id = ?', [key, r.read<int>('id')]);
+      }
+    });
+  }
 
   /// Grava faixas novas ou alteradas, pelo caminho do arquivo. Uma faixa que
   /// já existia mantém o id e a data em que entrou na biblioteca.
