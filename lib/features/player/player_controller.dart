@@ -1,61 +1,100 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'dart:async';
-import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/audio/audio_engine.dart';
 import '../../core/db/app_database.dart';
+import '../../core/playback/queue_player.dart';
 import '../../core/providers.dart';
 
 class PlayerState {
-  const PlayerState({this.queue = const [], this.engine = const EngineState()});
+  const PlayerState({this.queue = const QueueState(), this.engine = const EngineState(), this.cover});
 
-  /// A fila entregue ao motor.
-  final List<Track> queue;
+  final QueueState queue;
   final EngineState engine;
 
-  Track? get current => engine.index >= 0 && engine.index < queue.length ? queue[engine.index] : null;
+  /// A capa embutida na faixa atual, como está no arquivo (melhor que a
+  /// miniatura do cache para a tela do player).
+  final Uint8List? cover;
+
+  Track? get current => queue.current;
+
+  PlayerState copyWith({QueueState? queue, EngineState? engine, Uint8List? Function()? cover}) => PlayerState(
+        queue: queue ?? this.queue,
+        engine: engine ?? this.engine,
+        cover: cover == null ? this.cover : cover(),
+      );
 }
 
-/// Liga a fila do app ao motor de áudio. A fila de verdade, estilo Musicolet
-/// (várias filas, salvar e retomar), vem na etapa 4 da Fase 1.
+/// As telas falam com a fila ([QueuePlayer]) por aqui.
 class PlayerController extends Notifier<PlayerState> {
-  /// Por ora o motor recebe no máximo esta quantidade de faixas em volta da escolhida.
-  static const maxQueue = 500;
-
   @override
   PlayerState build() {
+    final qp = ref.watch(queuePlayerProvider);
     final engine = ref.watch(audioEngineProvider);
-    final sub = engine.states.listen((s) => state = PlayerState(queue: state.queue, engine: s));
-    ref.onDispose(sub.cancel);
-    return PlayerState(engine: engine.state);
+    final subs = [
+      qp.states.listen((q) => state = state.copyWith(queue: q)),
+      engine.states.listen((e) => state = state.copyWith(engine: e)),
+      engine.coverArt.listen((c) => state = state.copyWith(cover: () => c)),
+    ];
+    // Saindo da tela, guarda o ponto da música (o processo pode morrer depois).
+    final life = AppLifecycleListener(onHide: qp.savePosition);
+    ref.onDispose(() {
+      life.dispose();
+      for (final s in subs) {
+        s.cancel();
+      }
+    });
+    return PlayerState(queue: qp.state, engine: engine.state);
   }
 
-  AudioEngine get _engine => ref.read(audioEngineProvider);
+  QueuePlayer get _qp => ref.read(queuePlayerProvider);
 
-  /// Toca [tracks] a partir de [index].
-  Future<void> playFrom(List<Track> tracks, int index) async {
-    final from = max(0, min(index - maxQueue ~/ 5, tracks.length - maxQueue));
-    final queue = tracks.sublist(from, min(tracks.length, from + maxQueue));
-    state = PlayerState(queue: queue, engine: state.engine);
-    await _engine.openQueue(
-      [for (final t in queue) EngineTrack(path: t.path, title: t.title, artist: t.artist, album: t.album)],
-      start: index - from,
-    );
-  }
+  /// Toca [tracks] a partir de [index], numa fila nova chamada [name].
+  Future<void> playFrom(List<Track> tracks, int index, {String name = ''}) =>
+      _qp.playList(tracks, start: index, name: name);
 
-  Future<void> togglePlay() => _engine.togglePlay();
+  Future<void> playShuffled(List<Track> tracks, {String name = ''}) => _qp.playList(tracks, name: name, shuffle: true);
 
-  Future<void> next() => _engine.next();
+  Future<void> togglePlay() => _qp.togglePlay();
 
-  Future<void> previous() => _engine.previous();
+  Future<void> next() => _qp.next();
 
-  Future<void> seek(Duration position) => _engine.seek(position);
+  Future<void> previous() => _qp.previous();
+
+  Future<void> seek(Duration position) => _qp.seek(position);
+
+  Future<void> jump(int index) => _qp.jump(index);
+
+  /// Desligado → repetir tudo → repetir uma → desligado.
+  Future<void> cycleRepeat() => _qp.setRepeat(switch (state.queue.repeat) {
+        QueueRepeat.off => QueueRepeat.all,
+        QueueRepeat.all => QueueRepeat.one,
+        QueueRepeat.one => QueueRepeat.off,
+      });
+
+  Future<void> shuffle() => _qp.shuffle();
+
+  Future<void> playNext(Track track) => _qp.playNext(track);
+
+  Future<void> enqueue(Track track) => _qp.enqueue(track);
+
+  Future<void> removeAt(int index) => _qp.removeAt(index);
+
+  Future<void> move(int from, int to) => _qp.move(from, to);
+
+  Future<void> switchQueue(int queueId) => _qp.switchQueue(queueId);
+
+  Future<void> deleteQueue(int queueId) => _qp.deleteQueue(queueId);
 }
 
 final playerProvider = NotifierProvider<PlayerController, PlayerState>(PlayerController.new);
+
+/// As filas guardadas, da usada por último para a mais antiga.
+final queuesProvider = StreamProvider<List<QueueListResult>>((ref) => ref.watch(databaseProvider).queueList().watch());
 
 /// Se o app está na tela. Com o app em segundo plano ou a tela apagada, ninguém
 /// precisa da posição (bateria, Fase 1 etapa 5).

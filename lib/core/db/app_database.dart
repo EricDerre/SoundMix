@@ -21,7 +21,7 @@ class AppDatabase extends _$AppDatabase {
       ));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -38,8 +38,16 @@ class AppDatabase extends _$AppDatabase {
             await m.createTrigger(tracksFtsUpdate);
             await _fillAlbumKeys();
           },
+          // v3: filas de reprodução.
+          from2To3: (m, schema) async {
+            await m.createTable(schema.queues);
+            await m.createTable(schema.queueItems);
+            await m.createIndex(schema.queueItemsByTrack);
+          },
         ),
         beforeOpen: (details) async {
+          // As filas somem com as faixas apagadas (ON DELETE CASCADE).
+          await customStatement('PRAGMA foreign_keys = ON');
           await customStatement('PRAGMA journal_mode = WAL');
           await customStatement('PRAGMA synchronous = NORMAL');
         },
@@ -78,6 +86,50 @@ class AppDatabase extends _$AppDatabase {
       await (delete(tracks)..where((t) => t.id.isIn(part))).go();
     }
   }
+
+  // ---------------------------------------------------------------- filas
+
+  /// Quantas filas ficam guardadas (como no Musicolet): as mais antigas saem.
+  static const maxQueues = 20;
+
+  /// Cria uma fila com [trackIds] e devolve o id.
+  Future<int> createQueue(String name, List<int> trackIds, {required int nowMs, int position = 0}) =>
+      transaction(() async {
+        final id = await into(queues)
+            .insert(QueuesCompanion.insert(name: Value(name), position: Value(position), updatedMs: nowMs));
+        await _writeQueueItems(id, trackIds);
+        final old = await customSelect(
+          'SELECT id FROM queues ORDER BY updated_ms DESC, id DESC LIMIT -1 OFFSET ?',
+          variables: [Variable.withInt(maxQueues)],
+          readsFrom: {queues},
+        ).get();
+        for (final row in old) {
+          await (delete(queues)..where((q) => q.id.equals(row.read<int>('id')))).go();
+        }
+        return id;
+      });
+
+  /// Regrava as faixas de uma fila, na ordem.
+  Future<void> setQueueItems(int queueId, List<int> trackIds) => transaction(() async {
+        await (delete(queueItems)..where((i) => i.queueId.equals(queueId))).go();
+        await _writeQueueItems(queueId, trackIds);
+      });
+
+  Future<void> _writeQueueItems(int queueId, List<int> trackIds) => batch((b) => b.insertAll(queueItems, [
+        for (var i = 0; i < trackIds.length; i++) QueueItemsCompanion.insert(queueId: queueId, idx: i, trackId: trackIds[i]),
+      ]));
+
+  /// Guarda a faixa atual e o ponto dela (para retomar de onde parou).
+  Future<void> saveQueuePosition(int queueId, {required int position, required int positionMs, required int nowMs}) =>
+      (update(queues)..where((q) => q.id.equals(queueId))).write(
+        QueuesCompanion(position: Value(position), positionMs: Value(positionMs), updatedMs: Value(nowMs)),
+      );
+
+  Future<Queue?> queueById(int id) => (select(queues)..where((q) => q.id.equals(id))).getSingleOrNull();
+
+  Future<void> deleteQueue(int id) => (delete(queues)..where((q) => q.id.equals(id))).go();
+
+  // ---------------------------------------------------------------- configurações
 
   Future<String?> setting(String name) => settingValue(name).getSingleOrNull();
 

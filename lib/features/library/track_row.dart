@@ -10,10 +10,13 @@ const trackRowHeight = 64.0;
 /// Linha leve de faixa, sem ListTile: no celular o ListTile custava ~16 ms por
 /// quadro só para desenhar, e esta linha, ~2,5 ms (spike S8, ADR 0006).
 class TrackRow extends StatelessWidget {
-  const TrackRow({super.key, required this.track, required this.onTap, this.coverPath, this.selected = false});
+  const TrackRow({super.key, required this.track, required this.onTap, this.onLongPress, this.coverPath, this.selected = false});
 
   final Track track;
   final VoidCallback onTap;
+
+  /// Segurar o dedo: o menu da faixa.
+  final VoidCallback? onLongPress;
 
   /// Miniatura pequena da capa do álbum, se houver.
   final String? coverPath;
@@ -28,6 +31,7 @@ class TrackRow extends StatelessWidget {
     final d = Duration(milliseconds: track.durationMs ?? 0);
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(

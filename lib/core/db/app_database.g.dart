@@ -1856,6 +1856,620 @@ class AlbumCoversCompanion extends UpdateCompanion<AlbumCover> {
   }
 }
 
+class Queues extends Table with TableInfo<Queues, Queue> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  Queues(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0',
+    defaultValue: const CustomExpression('0'),
+  );
+  static const VerificationMeta _positionMsMeta = const VerificationMeta(
+    'positionMs',
+  );
+  late final GeneratedColumn<int> positionMs = GeneratedColumn<int>(
+    'position_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0',
+    defaultValue: const CustomExpression('0'),
+  );
+  static const VerificationMeta _updatedMsMeta = const VerificationMeta(
+    'updatedMs',
+  );
+  late final GeneratedColumn<int> updatedMs = GeneratedColumn<int>(
+    'updated_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    position,
+    positionMs,
+    updatedMs,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'queues';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Queue> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    }
+    if (data.containsKey('position_ms')) {
+      context.handle(
+        _positionMsMeta,
+        positionMs.isAcceptableOrUnknown(data['position_ms']!, _positionMsMeta),
+      );
+    }
+    if (data.containsKey('updated_ms')) {
+      context.handle(
+        _updatedMsMeta,
+        updatedMs.isAcceptableOrUnknown(data['updated_ms']!, _updatedMsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedMsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Queue map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Queue(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      positionMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position_ms'],
+      )!,
+      updatedMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_ms'],
+      )!,
+    );
+  }
+
+  @override
+  Queues createAlias(String alias) {
+    return Queues(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class Queue extends DataClass implements Insertable<Queue> {
+  final int id;
+
+  /// De onde a fila veio ("Álbum X", "Todas as músicas"...), para mostrar.
+  final String name;
+  final int position;
+  final int positionMs;
+  final int updatedMs;
+  const Queue({
+    required this.id,
+    required this.name,
+    required this.position,
+    required this.positionMs,
+    required this.updatedMs,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    map['position'] = Variable<int>(position);
+    map['position_ms'] = Variable<int>(positionMs);
+    map['updated_ms'] = Variable<int>(updatedMs);
+    return map;
+  }
+
+  QueuesCompanion toCompanion(bool nullToAbsent) {
+    return QueuesCompanion(
+      id: Value(id),
+      name: Value(name),
+      position: Value(position),
+      positionMs: Value(positionMs),
+      updatedMs: Value(updatedMs),
+    );
+  }
+
+  factory Queue.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Queue(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      position: serializer.fromJson<int>(json['position']),
+      positionMs: serializer.fromJson<int>(json['position_ms']),
+      updatedMs: serializer.fromJson<int>(json['updated_ms']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'position': serializer.toJson<int>(position),
+      'position_ms': serializer.toJson<int>(positionMs),
+      'updated_ms': serializer.toJson<int>(updatedMs),
+    };
+  }
+
+  Queue copyWith({
+    int? id,
+    String? name,
+    int? position,
+    int? positionMs,
+    int? updatedMs,
+  }) => Queue(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    position: position ?? this.position,
+    positionMs: positionMs ?? this.positionMs,
+    updatedMs: updatedMs ?? this.updatedMs,
+  );
+  Queue copyWithCompanion(QueuesCompanion data) {
+    return Queue(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      position: data.position.present ? data.position.value : this.position,
+      positionMs: data.positionMs.present
+          ? data.positionMs.value
+          : this.positionMs,
+      updatedMs: data.updatedMs.present ? data.updatedMs.value : this.updatedMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Queue(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('position: $position, ')
+          ..write('positionMs: $positionMs, ')
+          ..write('updatedMs: $updatedMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, position, positionMs, updatedMs);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Queue &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.position == this.position &&
+          other.positionMs == this.positionMs &&
+          other.updatedMs == this.updatedMs);
+}
+
+class QueuesCompanion extends UpdateCompanion<Queue> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<int> position;
+  final Value<int> positionMs;
+  final Value<int> updatedMs;
+  const QueuesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.position = const Value.absent(),
+    this.positionMs = const Value.absent(),
+    this.updatedMs = const Value.absent(),
+  });
+  QueuesCompanion.insert({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.position = const Value.absent(),
+    this.positionMs = const Value.absent(),
+    required int updatedMs,
+  }) : updatedMs = Value(updatedMs);
+  static Insertable<Queue> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<int>? position,
+    Expression<int>? positionMs,
+    Expression<int>? updatedMs,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (position != null) 'position': position,
+      if (positionMs != null) 'position_ms': positionMs,
+      if (updatedMs != null) 'updated_ms': updatedMs,
+    });
+  }
+
+  QueuesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<int>? position,
+    Value<int>? positionMs,
+    Value<int>? updatedMs,
+  }) {
+    return QueuesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      position: position ?? this.position,
+      positionMs: positionMs ?? this.positionMs,
+      updatedMs: updatedMs ?? this.updatedMs,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (positionMs.present) {
+      map['position_ms'] = Variable<int>(positionMs.value);
+    }
+    if (updatedMs.present) {
+      map['updated_ms'] = Variable<int>(updatedMs.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('QueuesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('position: $position, ')
+          ..write('positionMs: $positionMs, ')
+          ..write('updatedMs: $updatedMs')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class QueueItems extends Table with TableInfo<QueueItems, QueueItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  QueueItems(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _queueIdMeta = const VerificationMeta(
+    'queueId',
+  );
+  late final GeneratedColumn<int> queueId = GeneratedColumn<int>(
+    'queue_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES queues(id)ON DELETE CASCADE',
+  );
+  static const VerificationMeta _idxMeta = const VerificationMeta('idx');
+  late final GeneratedColumn<int> idx = GeneratedColumn<int>(
+    'idx',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _trackIdMeta = const VerificationMeta(
+    'trackId',
+  );
+  late final GeneratedColumn<int> trackId = GeneratedColumn<int>(
+    'track_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES tracks(id)ON DELETE CASCADE',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [queueId, idx, trackId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'queue_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<QueueItem> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('queue_id')) {
+      context.handle(
+        _queueIdMeta,
+        queueId.isAcceptableOrUnknown(data['queue_id']!, _queueIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_queueIdMeta);
+    }
+    if (data.containsKey('idx')) {
+      context.handle(
+        _idxMeta,
+        idx.isAcceptableOrUnknown(data['idx']!, _idxMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_idxMeta);
+    }
+    if (data.containsKey('track_id')) {
+      context.handle(
+        _trackIdMeta,
+        trackId.isAcceptableOrUnknown(data['track_id']!, _trackIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_trackIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {queueId, idx};
+  @override
+  QueueItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return QueueItem(
+      queueId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}queue_id'],
+      )!,
+      idx: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}idx'],
+      )!,
+      trackId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}track_id'],
+      )!,
+    );
+  }
+
+  @override
+  QueueItems createAlias(String alias) {
+    return QueueItems(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const ['PRIMARY KEY(queue_id, idx)'];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class QueueItem extends DataClass implements Insertable<QueueItem> {
+  final int queueId;
+  final int idx;
+  final int trackId;
+  const QueueItem({
+    required this.queueId,
+    required this.idx,
+    required this.trackId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['queue_id'] = Variable<int>(queueId);
+    map['idx'] = Variable<int>(idx);
+    map['track_id'] = Variable<int>(trackId);
+    return map;
+  }
+
+  QueueItemsCompanion toCompanion(bool nullToAbsent) {
+    return QueueItemsCompanion(
+      queueId: Value(queueId),
+      idx: Value(idx),
+      trackId: Value(trackId),
+    );
+  }
+
+  factory QueueItem.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return QueueItem(
+      queueId: serializer.fromJson<int>(json['queue_id']),
+      idx: serializer.fromJson<int>(json['idx']),
+      trackId: serializer.fromJson<int>(json['track_id']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'queue_id': serializer.toJson<int>(queueId),
+      'idx': serializer.toJson<int>(idx),
+      'track_id': serializer.toJson<int>(trackId),
+    };
+  }
+
+  QueueItem copyWith({int? queueId, int? idx, int? trackId}) => QueueItem(
+    queueId: queueId ?? this.queueId,
+    idx: idx ?? this.idx,
+    trackId: trackId ?? this.trackId,
+  );
+  QueueItem copyWithCompanion(QueueItemsCompanion data) {
+    return QueueItem(
+      queueId: data.queueId.present ? data.queueId.value : this.queueId,
+      idx: data.idx.present ? data.idx.value : this.idx,
+      trackId: data.trackId.present ? data.trackId.value : this.trackId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('QueueItem(')
+          ..write('queueId: $queueId, ')
+          ..write('idx: $idx, ')
+          ..write('trackId: $trackId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(queueId, idx, trackId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is QueueItem &&
+          other.queueId == this.queueId &&
+          other.idx == this.idx &&
+          other.trackId == this.trackId);
+}
+
+class QueueItemsCompanion extends UpdateCompanion<QueueItem> {
+  final Value<int> queueId;
+  final Value<int> idx;
+  final Value<int> trackId;
+  final Value<int> rowid;
+  const QueueItemsCompanion({
+    this.queueId = const Value.absent(),
+    this.idx = const Value.absent(),
+    this.trackId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  QueueItemsCompanion.insert({
+    required int queueId,
+    required int idx,
+    required int trackId,
+    this.rowid = const Value.absent(),
+  }) : queueId = Value(queueId),
+       idx = Value(idx),
+       trackId = Value(trackId);
+  static Insertable<QueueItem> custom({
+    Expression<int>? queueId,
+    Expression<int>? idx,
+    Expression<int>? trackId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (queueId != null) 'queue_id': queueId,
+      if (idx != null) 'idx': idx,
+      if (trackId != null) 'track_id': trackId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  QueueItemsCompanion copyWith({
+    Value<int>? queueId,
+    Value<int>? idx,
+    Value<int>? trackId,
+    Value<int>? rowid,
+  }) {
+    return QueueItemsCompanion(
+      queueId: queueId ?? this.queueId,
+      idx: idx ?? this.idx,
+      trackId: trackId ?? this.trackId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (queueId.present) {
+      map['queue_id'] = Variable<int>(queueId.value);
+    }
+    if (idx.present) {
+      map['idx'] = Variable<int>(idx.value);
+    }
+    if (trackId.present) {
+      map['track_id'] = Variable<int>(trackId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('QueueItemsCompanion(')
+          ..write('queueId: $queueId, ')
+          ..write('idx: $idx, ')
+          ..write('trackId: $trackId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class Settings extends Table with TableInfo<Settings, Setting> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -2104,6 +2718,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'tracks_fts_update',
   );
   late final AlbumCovers albumCovers = AlbumCovers(this);
+  late final Queues queues = Queues(this);
+  late final QueueItems queueItems = QueueItems(this);
+  late final Index queueItemsByTrack = Index(
+    'queue_items_by_track',
+    'CREATE INDEX queue_items_by_track ON queue_items (track_id)',
+  );
   late final Settings settings = Settings(this);
   Selectable<Track> allTracks() {
     return customSelect(
@@ -2311,6 +2931,31 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     );
   }
 
+  Selectable<QueueListResult> queueList() {
+    return customSelect(
+      'SELECT q.id, q.name, q.position, q.position_ms, q.updated_ms, (SELECT COUNT(*) FROM queue_items AS i WHERE i.queue_id = q.id) AS size FROM queues AS q ORDER BY q.updated_ms DESC',
+      variables: [],
+      readsFrom: {this.queues, this.queueItems},
+    ).map(
+      (QueryRow row) => QueueListResult(
+        id: row.read<int>('id'),
+        name: row.read<String>('name'),
+        position: row.read<int>('position'),
+        positionMs: row.read<int>('position_ms'),
+        updatedMs: row.read<int>('updated_ms'),
+        size: row.read<int>('size'),
+      ),
+    );
+  }
+
+  Selectable<Track> queueTracks(int queueId) {
+    return customSelect(
+      'SELECT t.* FROM queue_items AS i INNER JOIN tracks AS t ON t.id = i.track_id WHERE i.queue_id = ?1 ORDER BY i.idx',
+      variables: [Variable<int>(queueId)],
+      readsFrom: {this.queueItems, this.tracks},
+    ).asyncMap(this.tracks.mapFromRow);
+  }
+
   Selectable<String> settingValue(String name) {
     return customSelect(
       'SELECT value FROM settings WHERE name = ?1',
@@ -2335,6 +2980,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     tracksFtsDelete,
     tracksFtsUpdate,
     albumCovers,
+    queues,
+    queueItems,
+    queueItemsByTrack,
     settings,
   ];
   @override
@@ -2359,6 +3007,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.update,
       ),
       result: [TableUpdate('tracks_fts', kind: UpdateKind.insert)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'queues',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('queue_items', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'tracks',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('queue_items', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -2417,6 +3079,30 @@ typedef $TracksUpdateCompanionBuilder = TracksCompanion Function({
   Value<String> sortAlbum,
   Value<String> albumKey,
 });
+
+final class $TracksReferences
+    extends BaseReferences<_$AppDatabase, Tracks, Track> {
+  $TracksReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<QueueItems, List<QueueItem>> _queueItemsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.queueItems,
+    aliasName: 'tracks__id__queue_items__track_id',
+  );
+
+  $QueueItemsProcessedTableManager get queueItemsRefs {
+    final manager = $QueueItemsTableManager(
+      $_db,
+      $_db.queueItems,
+    ).filter((f) => f.trackId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_queueItemsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
 
 class $TracksFilterComposer extends Composer<_$AppDatabase, Tracks> {
   $TracksFilterComposer({
@@ -2550,6 +3236,31 @@ class $TracksFilterComposer extends Composer<_$AppDatabase, Tracks> {
     column: $table.albumKey,
     builder: (column) => ColumnFilters(column),
   );
+
+  Expression<bool> queueItemsRefs(
+    Expression<bool> Function($QueueItemsFilterComposer f) f,
+  ) {
+    final $QueueItemsFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.queueItems,
+      getReferencedColumn: (t) => t.trackId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $QueueItemsFilterComposer(
+            $db: $db,
+            $table: $db.queueItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $TracksOrderingComposer extends Composer<_$AppDatabase, Tracks> {
@@ -2778,6 +3489,31 @@ class $TracksAnnotationComposer extends Composer<_$AppDatabase, Tracks> {
 
   GeneratedColumn<String> get albumKey =>
       $composableBuilder(column: $table.albumKey, builder: (column) => column);
+
+  Expression<T> queueItemsRefs<T extends Object>(
+    Expression<T> Function($QueueItemsAnnotationComposer a) f,
+  ) {
+    final $QueueItemsAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.queueItems,
+      getReferencedColumn: (t) => t.trackId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $QueueItemsAnnotationComposer(
+            $db: $db,
+            $table: $db.queueItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $TracksTableManager
@@ -2791,9 +3527,9 @@ class $TracksTableManager
           $TracksAnnotationComposer,
           $TracksCreateCompanionBuilder,
           $TracksUpdateCompanionBuilder,
-          (Track, BaseReferences<_$AppDatabase, Tracks, Track>),
+          (Track, $TracksReferences),
           Track,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool queueItemsRefs})
         > {
   $TracksTableManager(_$AppDatabase db, Tracks table)
     : super(
@@ -2918,11 +3654,38 @@ class $TracksTableManager
               .map(
                 (e) => (
                   e.readTable<Tracks, Track>(table),
-                  BaseReferences<_$AppDatabase, Tracks, Track>(db, table, e),
+                  $TracksReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({queueItemsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (queueItemsRefs) db.queueItems],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (queueItemsRefs)
+                    await $_getPrefetchedDataByColumns<
+                      Track,
+                      Tracks,
+                      QueueItem,
+                      QueueItems
+                    >(
+                      currentTable: table,
+                      referencedTable: $TracksReferences._queueItemsRefsTable(
+                        db,
+                      ),
+                      managerFromTypedResult: (p0) =>
+                          $TracksReferences(db, table, p0).queueItemsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'track_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
         ),
       );
 }
@@ -2937,9 +3700,9 @@ typedef $TracksProcessedTableManager =
       $TracksAnnotationComposer,
       $TracksCreateCompanionBuilder,
       $TracksUpdateCompanionBuilder,
-      (Track, BaseReferences<_$AppDatabase, Tracks, Track>),
+      (Track, $TracksReferences),
       Track,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool queueItemsRefs})
     >;
 typedef $TracksFtsCreateCompanionBuilder = TracksFtsCompanion Function({
   Value<String?> title,
@@ -3263,6 +4026,656 @@ typedef $AlbumCoversProcessedTableManager =
       AlbumCover,
       PrefetchHooks Function()
     >;
+typedef $QueuesCreateCompanionBuilder = QueuesCompanion Function({
+  Value<int> id,
+  Value<String> name,
+  Value<int> position,
+  Value<int> positionMs,
+  required int updatedMs,
+});
+typedef $QueuesUpdateCompanionBuilder = QueuesCompanion Function({
+  Value<int> id,
+  Value<String> name,
+  Value<int> position,
+  Value<int> positionMs,
+  Value<int> updatedMs,
+});
+
+final class $QueuesReferences
+    extends BaseReferences<_$AppDatabase, Queues, Queue> {
+  $QueuesReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<QueueItems, List<QueueItem>> _queueItemsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.queueItems,
+    aliasName: 'queues__id__queue_items__queue_id',
+  );
+
+  $QueueItemsProcessedTableManager get queueItemsRefs {
+    final manager = $QueueItemsTableManager(
+      $_db,
+      $_db.queueItems,
+    ).filter((f) => f.queueId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_queueItemsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $QueuesFilterComposer extends Composer<_$AppDatabase, Queues> {
+  $QueuesFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get positionMs => $composableBuilder(
+    column: $table.positionMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedMs => $composableBuilder(
+    column: $table.updatedMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> queueItemsRefs(
+    Expression<bool> Function($QueueItemsFilterComposer f) f,
+  ) {
+    final $QueueItemsFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.queueItems,
+      getReferencedColumn: (t) => t.queueId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $QueueItemsFilterComposer(
+            $db: $db,
+            $table: $db.queueItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $QueuesOrderingComposer extends Composer<_$AppDatabase, Queues> {
+  $QueuesOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get positionMs => $composableBuilder(
+    column: $table.positionMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedMs => $composableBuilder(
+    column: $table.updatedMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $QueuesAnnotationComposer extends Composer<_$AppDatabase, Queues> {
+  $QueuesAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<int> get positionMs => $composableBuilder(
+    column: $table.positionMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get updatedMs =>
+      $composableBuilder(column: $table.updatedMs, builder: (column) => column);
+
+  Expression<T> queueItemsRefs<T extends Object>(
+    Expression<T> Function($QueueItemsAnnotationComposer a) f,
+  ) {
+    final $QueueItemsAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.queueItems,
+      getReferencedColumn: (t) => t.queueId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $QueueItemsAnnotationComposer(
+            $db: $db,
+            $table: $db.queueItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $QueuesTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          Queues,
+          Queue,
+          $QueuesFilterComposer,
+          $QueuesOrderingComposer,
+          $QueuesAnnotationComposer,
+          $QueuesCreateCompanionBuilder,
+          $QueuesUpdateCompanionBuilder,
+          (Queue, $QueuesReferences),
+          Queue,
+          PrefetchHooks Function({bool queueItemsRefs})
+        > {
+  $QueuesTableManager(_$AppDatabase db, Queues table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $QueuesFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $QueuesOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $QueuesAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<int> positionMs = const Value.absent(),
+                Value<int> updatedMs = const Value.absent(),
+              }) => QueuesCompanion(
+                id: id,
+                name: name,
+                position: position,
+                positionMs: positionMs,
+                updatedMs: updatedMs,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<int> positionMs = const Value.absent(),
+                required int updatedMs,
+              }) => QueuesCompanion.insert(
+                id: id,
+                name: name,
+                position: position,
+                positionMs: positionMs,
+                updatedMs: updatedMs,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<Queues, Queue>(table),
+                  $QueuesReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({queueItemsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (queueItemsRefs) db.queueItems],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (queueItemsRefs)
+                    await $_getPrefetchedDataByColumns<
+                      Queue,
+                      Queues,
+                      QueueItem,
+                      QueueItems
+                    >(
+                      currentTable: table,
+                      referencedTable: $QueuesReferences._queueItemsRefsTable(
+                        db,
+                      ),
+                      managerFromTypedResult: (p0) =>
+                          $QueuesReferences(db, table, p0).queueItemsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'queue_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $QueuesProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      Queues,
+      Queue,
+      $QueuesFilterComposer,
+      $QueuesOrderingComposer,
+      $QueuesAnnotationComposer,
+      $QueuesCreateCompanionBuilder,
+      $QueuesUpdateCompanionBuilder,
+      (Queue, $QueuesReferences),
+      Queue,
+      PrefetchHooks Function({bool queueItemsRefs})
+    >;
+typedef $QueueItemsCreateCompanionBuilder = QueueItemsCompanion Function({
+  required int queueId,
+  required int idx,
+  required int trackId,
+  Value<int> rowid,
+});
+typedef $QueueItemsUpdateCompanionBuilder = QueueItemsCompanion Function({
+  Value<int> queueId,
+  Value<int> idx,
+  Value<int> trackId,
+  Value<int> rowid,
+});
+
+final class $QueueItemsReferences
+    extends BaseReferences<_$AppDatabase, QueueItems, QueueItem> {
+  $QueueItemsReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static Queues _queueIdTable(_$AppDatabase db) =>
+      db.queues.createAlias('queue_items__queue_id__queues__id');
+
+  $QueuesProcessedTableManager get queueId {
+    final $_column = $_itemColumn<int>('queue_id')!;
+
+    final manager = $QueuesTableManager(
+      $_db,
+      $_db.queues,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_queueIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static Tracks _trackIdTable(_$AppDatabase db) =>
+      db.tracks.createAlias('queue_items__track_id__tracks__id');
+
+  $TracksProcessedTableManager get trackId {
+    final $_column = $_itemColumn<int>('track_id')!;
+
+    final manager = $TracksTableManager(
+      $_db,
+      $_db.tracks,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_trackIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $QueueItemsFilterComposer extends Composer<_$AppDatabase, QueueItems> {
+  $QueueItemsFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get idx => $composableBuilder(
+    column: $table.idx,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $QueuesFilterComposer get queueId {
+    final $QueuesFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.queueId,
+      referencedTable: $db.queues,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $QueuesFilterComposer(
+            $db: $db,
+            $table: $db.queues,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $TracksFilterComposer get trackId {
+    final $TracksFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: $db.tracks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $TracksFilterComposer(
+            $db: $db,
+            $table: $db.tracks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $QueueItemsOrderingComposer extends Composer<_$AppDatabase, QueueItems> {
+  $QueueItemsOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get idx => $composableBuilder(
+    column: $table.idx,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $QueuesOrderingComposer get queueId {
+    final $QueuesOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.queueId,
+      referencedTable: $db.queues,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $QueuesOrderingComposer(
+            $db: $db,
+            $table: $db.queues,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $TracksOrderingComposer get trackId {
+    final $TracksOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: $db.tracks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $TracksOrderingComposer(
+            $db: $db,
+            $table: $db.tracks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $QueueItemsAnnotationComposer
+    extends Composer<_$AppDatabase, QueueItems> {
+  $QueueItemsAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get idx =>
+      $composableBuilder(column: $table.idx, builder: (column) => column);
+
+  $QueuesAnnotationComposer get queueId {
+    final $QueuesAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.queueId,
+      referencedTable: $db.queues,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $QueuesAnnotationComposer(
+            $db: $db,
+            $table: $db.queues,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $TracksAnnotationComposer get trackId {
+    final $TracksAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: $db.tracks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $TracksAnnotationComposer(
+            $db: $db,
+            $table: $db.tracks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $QueueItemsTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          QueueItems,
+          QueueItem,
+          $QueueItemsFilterComposer,
+          $QueueItemsOrderingComposer,
+          $QueueItemsAnnotationComposer,
+          $QueueItemsCreateCompanionBuilder,
+          $QueueItemsUpdateCompanionBuilder,
+          (QueueItem, $QueueItemsReferences),
+          QueueItem,
+          PrefetchHooks Function({bool queueId, bool trackId})
+        > {
+  $QueueItemsTableManager(_$AppDatabase db, QueueItems table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $QueueItemsFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $QueueItemsOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $QueueItemsAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> queueId = const Value.absent(),
+                Value<int> idx = const Value.absent(),
+                Value<int> trackId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => QueueItemsCompanion(
+                queueId: queueId,
+                idx: idx,
+                trackId: trackId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int queueId,
+                required int idx,
+                required int trackId,
+                Value<int> rowid = const Value.absent(),
+              }) => QueueItemsCompanion.insert(
+                queueId: queueId,
+                idx: idx,
+                trackId: trackId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<QueueItems, QueueItem>(table),
+                  $QueueItemsReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({queueId = false, trackId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (queueId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.queueId,
+                        referencedTable: $QueueItemsReferences._queueIdTable(
+                          db,
+                        ),
+                        referencedColumn: $QueueItemsReferences
+                            ._queueIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (trackId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.trackId,
+                        referencedTable: $QueueItemsReferences._trackIdTable(
+                          db,
+                        ),
+                        referencedColumn: $QueueItemsReferences
+                            ._trackIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $QueueItemsProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      QueueItems,
+      QueueItem,
+      $QueueItemsFilterComposer,
+      $QueueItemsOrderingComposer,
+      $QueueItemsAnnotationComposer,
+      $QueueItemsCreateCompanionBuilder,
+      $QueueItemsUpdateCompanionBuilder,
+      (QueueItem, $QueueItemsReferences),
+      QueueItem,
+      PrefetchHooks Function({bool queueId, bool trackId})
+    >;
 typedef $SettingsCreateCompanionBuilder = SettingsCompanion Function({
   required String name,
   required String value,
@@ -3408,6 +4821,9 @@ class $AppDatabaseManager {
       $TracksFtsTableManager(_db, _db.tracksFts);
   $AlbumCoversTableManager get albumCovers =>
       $AlbumCoversTableManager(_db, _db.albumCovers);
+  $QueuesTableManager get queues => $QueuesTableManager(_db, _db.queues);
+  $QueueItemsTableManager get queueItems =>
+      $QueueItemsTableManager(_db, _db.queueItems);
   $SettingsTableManager get settings =>
       $SettingsTableManager(_db, _db.settings);
 }
@@ -3509,4 +4925,21 @@ class OrphanCoversResult {
   final String albumKey;
   final String? file;
   OrphanCoversResult({required this.albumKey, this.file});
+}
+
+class QueueListResult {
+  final int id;
+  final String name;
+  final int position;
+  final int positionMs;
+  final int updatedMs;
+  final int size;
+  QueueListResult({
+    required this.id,
+    required this.name,
+    required this.position,
+    required this.positionMs,
+    required this.updatedMs,
+    required this.size,
+  });
 }

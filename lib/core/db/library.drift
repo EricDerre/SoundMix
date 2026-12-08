@@ -5,6 +5,7 @@
 --      gera os passos e os testes da migração);
 --   3. escreva o passo novo em app_database.dart.
 -- Versão 2: chave de álbum nas faixas e tabela de capas.
+-- Versão 3: filas de reprodução (estilo Musicolet) e a posição salva.
 
 CREATE TABLE tracks (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -78,6 +79,26 @@ CREATE TABLE album_covers (
   file TEXT,
   checked_ms INTEGER NOT NULL
 );
+
+-- Filas de reprodução (v3). Cada fila guarda a faixa atual e o ponto dela,
+-- para retomar de onde parou. As mais antigas saem quando passam de 20.
+CREATE TABLE queues (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  -- De onde a fila veio ("Álbum X", "Todas as músicas"...), para mostrar.
+  name TEXT NOT NULL DEFAULT '',
+  position INTEGER NOT NULL DEFAULT 0,
+  position_ms INTEGER NOT NULL DEFAULT 0,
+  updated_ms INTEGER NOT NULL
+);
+
+CREATE TABLE queue_items (
+  queue_id INTEGER NOT NULL REFERENCES queues (id) ON DELETE CASCADE,
+  idx INTEGER NOT NULL,
+  track_id INTEGER NOT NULL REFERENCES tracks (id) ON DELETE CASCADE,
+  PRIMARY KEY (queue_id, idx)
+);
+
+CREATE INDEX queue_items_by_track ON queue_items (track_id);
 
 -- Configurações simples (nome → valor em texto).
 CREATE TABLE settings (
@@ -169,5 +190,16 @@ albumSamplePaths: SELECT path FROM tracks WHERE album_key = :albumKey
 -- Capas de álbuns que não existem mais (os arquivos são apagados junto).
 orphanCovers: SELECT album_key, file FROM album_covers
   WHERE album_key NOT IN (SELECT album_key FROM tracks);
+
+-- Filas, da usada por último para a mais antiga.
+queueList: SELECT q.id, q.name, q.position, q.position_ms, q.updated_ms,
+    (SELECT COUNT(*) FROM queue_items i WHERE i.queue_id = q.id) AS size
+  FROM queues q
+  ORDER BY q.updated_ms DESC;
+
+queueTracks: SELECT t.* FROM queue_items i
+  INNER JOIN tracks t ON t.id = i.track_id
+  WHERE i.queue_id = :queueId
+  ORDER BY i.idx;
 
 settingValue: SELECT value FROM settings WHERE name = :name;

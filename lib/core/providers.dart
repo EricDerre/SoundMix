@@ -16,11 +16,15 @@ import 'library/library_scanner.dart';
 import 'library/library_source.dart';
 import 'library/media_store_source.dart';
 import 'library/tag_reader.dart';
+import 'playback/queue_player.dart';
 import 'settings/settings_repository.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) => throw UnimplementedError('aberto no main()'));
 
 final audioEngineProvider = Provider<AudioEngine>((ref) => throw UnimplementedError('criado no main()'));
+
+/// A fila de reprodução (criada e retomada no main()).
+final queuePlayerProvider = Provider<QueuePlayer>((ref) => throw UnimplementedError('criada no main()'));
 
 final settingsProvider = Provider<SettingsRepository>((ref) => SettingsRepository(ref.watch(databaseProvider)));
 

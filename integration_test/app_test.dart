@@ -12,11 +12,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:soundmix/app/app.dart';
 import 'package:soundmix/app/home_shell.dart';
+import 'package:soundmix/core/audio/audio_engine.dart';
 import 'package:soundmix/core/audio/mpv_audio_engine.dart';
 import 'package:soundmix/core/db/app_database.dart';
 import 'package:soundmix/core/library/cover_extractor.dart';
 import 'package:soundmix/core/library/cover_store.dart';
 import 'package:soundmix/core/library/folder_source.dart';
+import 'package:soundmix/core/playback/queue_player.dart';
 import 'package:soundmix/core/providers.dart';
 import 'package:soundmix/features/library/library_providers.dart';
 import 'package:soundmix/features/library/library_tabs.dart';
@@ -38,6 +40,8 @@ void main() {
     final dbFile = File('${Directory.systemTemp.path}\\soundmix_it_${DateTime.now().millisecondsSinceEpoch}.sqlite');
     final db = AppDatabase(NativeDatabase.createInBackground(dbFile));
     final engine = await MpvAudioEngine.create(audioDriver: 'null');
+    final queue = QueuePlayer(engine: engine, db: db);
+    await queue.init();
     final covers = Directory(
         '${Directory.systemTemp.path}${Platform.pathSeparator}soundmix_it_covers_${DateTime.now().millisecondsSinceEpoch}');
     final coverStore = CoverStore(db: db, extractor: DartCoverExtractor(folderImages: true), directory: () async => covers);
@@ -46,6 +50,7 @@ void main() {
       overrides: [
         databaseProvider.overrideWithValue(db),
         audioEngineProvider.overrideWithValue(engine),
+        queuePlayerProvider.overrideWithValue(queue),
         librarySourceProvider.overrideWithValue(FolderSource(() async => [_media])),
         coverStoreProvider.overrideWithValue(coverStore),
         coverDirPathProvider.overrideWith((ref) async => covers.path),
@@ -81,6 +86,16 @@ void main() {
     debugPrint('IT: posição $start → $later, duração ${engine.state.duration}');
     expect(later, greaterThan(start));
 
+    // O fim natural da faixa anda a fila, e a janela no mpv vira anterior/atual/próxima.
+    await queue.settled();
+    final before = queue.state.index;
+    await engine.seek(engine.state.duration - const Duration(milliseconds: 800));
+    await _waitFor(tester, () => queue.state.index == before + 1, 'avançar para a próxima faixa');
+    await queue.settled();
+    debugPrint('IT: fila ${before + 1}/${queue.state.items.length}; janela no mpv com ${engine.state.length} faixas');
+    expect(engine.state.length, 3);
+    expect(engine.state.currentUri, EngineTrack.uriOf(queue.state.current!.path));
+
     await tester.tap(find.byTooltip('Pausar'));
     await _waitFor(tester, () => !engine.state.playing, 'pausado');
 
@@ -89,6 +104,7 @@ void main() {
     await _waitFor(tester, () => find.byType(AlbumTile).evaluate().isNotEmpty, 'álbuns na grade');
 
     await tester.pumpWidget(const SizedBox());
+    await queue.dispose();
     await engine.dispose();
     await db.close();
     dbFile.deleteSync();

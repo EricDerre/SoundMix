@@ -41,18 +41,32 @@ class FakeTagReader implements TagReader {
   }
 }
 
+/// Imita a lista do mpv: os índices andam quando se insere ou tira faixas
+/// antes da atual, e [finishTrack] simula o fim natural da faixa.
 class FakeAudioEngine implements AudioEngine {
   final _states = StreamController<EngineState>.broadcast();
-  final opened = <List<EngineTrack>>[];
-  var _state = const EngineState();
+  final commands = StreamController<RemoteCommand>.broadcast();
+  final playlist = <String>[];
+  var index = -1;
+  var playing = false;
+  var completed = false;
+  var loopOne = false;
+  var pos = Duration.zero;
 
-  void _set(EngineState s) {
-    _state = s;
-    _states.add(s);
-  }
+  /// Pontos de partida pedidos em cada [open].
+  final starts = <Duration>[];
+
+  void _emit() => _states.add(state);
 
   @override
-  EngineState get state => _state;
+  EngineState get state => EngineState(
+        playing: playing,
+        index: index,
+        length: playlist.length,
+        duration: const Duration(minutes: 3),
+        completed: completed,
+        currentUri: index >= 0 && index < playlist.length ? playlist[index] : null,
+      );
 
   @override
   Stream<EngineState> get states => _states.stream;
@@ -61,31 +75,112 @@ class FakeAudioEngine implements AudioEngine {
   Stream<Duration> get position => const Stream.empty();
 
   @override
-  Future<void> openQueue(List<EngineTrack> tracks, {int start = 0, bool play = true}) async {
-    opened.add(tracks);
-    _set(_state.copyWith(index: start, length: tracks.length, playing: play, duration: const Duration(minutes: 3)));
+  Duration get positionNow => pos;
+
+  @override
+  Stream<Uint8List?> get coverArt => const Stream.empty();
+
+  @override
+  Stream<RemoteCommand> get remoteCommands => commands.stream;
+
+  @override
+  Future<void> open(List<EngineTrack> tracks, {int index = 0, bool play = true, Duration start = Duration.zero}) async {
+    playlist
+      ..clear()
+      ..addAll(tracks.map((t) => t.uri));
+    this.index = tracks.isEmpty ? -1 : index;
+    playing = play && tracks.isNotEmpty;
+    completed = false;
+    pos = start;
+    starts.add(start);
+    _emit();
   }
 
   @override
-  Future<void> play() async => _set(_state.copyWith(playing: true));
+  Future<void> append(EngineTrack track) async {
+    playlist.add(track.uri);
+    _emit();
+  }
 
   @override
-  Future<void> pause() async => _set(_state.copyWith(playing: false));
+  Future<void> insert(int i, EngineTrack track) async {
+    playlist.insert(i, track.uri);
+    if (i <= index) index++;
+    _emit();
+  }
 
   @override
-  Future<void> togglePlay() => _state.playing ? pause() : play();
+  Future<void> removeAt(int i) async {
+    playlist.removeAt(i);
+    if (i < index) index--;
+    _emit();
+  }
 
   @override
-  Future<void> next() async => _set(_state.copyWith(index: _state.index + 1));
+  Future<void> replaceAt(int i, EngineTrack track) async {
+    playlist[i] = track.uri;
+    _emit();
+  }
 
   @override
-  Future<void> previous() async => _set(_state.copyWith(index: _state.index - 1));
+  Future<void> stop() async {
+    playlist.clear();
+    index = -1;
+    playing = false;
+    _emit();
+  }
 
   @override
-  Future<void> jump(int index) async => _set(_state.copyWith(index: index));
+  Future<void> play() async {
+    playing = true;
+    _emit();
+  }
 
   @override
-  Future<void> seek(Duration position) async {}
+  Future<void> pause() async {
+    playing = false;
+    _emit();
+  }
+
+  @override
+  Future<void> togglePlay() => playing ? pause() : play();
+
+  @override
+  Future<bool> next() async {
+    if (index >= playlist.length - 1) return false;
+    index++;
+    pos = Duration.zero;
+    _emit();
+    return true;
+  }
+
+  @override
+  Future<bool> previous() async {
+    if (index <= 0) return false;
+    index--;
+    pos = Duration.zero;
+    _emit();
+    return true;
+  }
+
+  @override
+  Future<void> seek(Duration position) async => pos = position;
+
+  @override
+  Future<void> setRepeatOne(bool on) async => loopOne = on;
+
+  /// O fim natural da faixa atual: repete, passa para a próxima ou termina.
+  void finishTrack() {
+    pos = Duration.zero;
+    if (loopOne) return;
+    if (index < playlist.length - 1) {
+      index++;
+    } else {
+      completed = true;
+      playing = false;
+    }
+    _emit();
+  }
 
   @override
   Future<void> dispose() => _states.close();

@@ -49,7 +49,11 @@ class AlbumPage extends ConsumerWidget {
         error: (e, _) => Center(child: Text('$e')),
         data: (list) => TrackList(
           tracks: list,
-          header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [header, PlayAllBar(tracks: list)]),
+          queueName: title,
+          header: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [header, PlayAllBar(tracks: list, queueName: title)],
+          ),
         ),
       ),
     );

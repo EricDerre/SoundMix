@@ -54,7 +54,7 @@ class SongsTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
-      _async(ref.watch(allTracksProvider), (list) => TrackList(tracks: list));
+      _async(ref.watch(allTracksProvider), (list) => TrackList(tracks: list, queueName: 'Todas as músicas'));
 }
 
 class AlbumsTab extends ConsumerWidget {

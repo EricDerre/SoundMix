@@ -12,6 +12,7 @@ import 'app/app.dart';
 import 'core/audio/mpv_audio_engine.dart';
 import 'core/diagnostics/frame_stats.dart';
 import 'core/db/app_database.dart';
+import 'core/playback/queue_player.dart';
 import 'core/providers.dart';
 
 Future<void> main() async {
@@ -19,10 +20,14 @@ Future<void> main() async {
   MpvAudioKit.ensureInitialized();
   final db = AppDatabase.open();
   final engine = await MpvAudioEngine.create();
+  // Retoma a última fila, pausada no ponto em que parou.
+  final queue = QueuePlayer(engine: engine, db: db);
+  await queue.init();
   runApp(ProviderScope(
     overrides: [
       databaseProvider.overrideWithValue(db),
       audioEngineProvider.overrideWithValue(engine),
+      queuePlayerProvider.overrideWithValue(queue),
     ],
     child: const SoundMixApp(),
   ));

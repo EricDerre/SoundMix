@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../player/player_controller.dart';
 import 'library_providers.dart';
 import 'library_tabs.dart';
+import 'track_actions.dart';
 import 'track_row.dart';
 
 /// Busca na biblioteca enquanto digita, com ou sem acentos: álbuns, artistas
@@ -85,7 +86,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     (context, i) => TrackRow(
                       track: value.tracks[i],
                       coverPath: covers[value.tracks[i].albumKey]?.small,
-                      onTap: () => ref.read(playerProvider.notifier).playFrom(value.tracks, i),
+                      onTap: () => ref.read(playerProvider.notifier).playFrom(value.tracks, i, name: 'Busca: $query'),
+                      onLongPress: () => showTrackActions(context, ref, value.tracks[i]),
                     ),
                     childCount: value.tracks.length,
                   ),

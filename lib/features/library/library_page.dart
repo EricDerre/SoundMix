@@ -2,6 +2,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/home_shell.dart';
 import 'library_providers.dart';
 import 'library_tabs.dart';
 import 'search_page.dart';
@@ -49,6 +50,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               icon: const Icon(Icons.refresh),
               onPressed: scan is ScanRunning ? null : () => ref.read(scanControllerProvider.notifier).scan(),
             ),
+            const SettingsButton(),
           ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(kTextTabBarHeight + 2),

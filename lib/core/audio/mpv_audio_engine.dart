@@ -40,11 +40,18 @@ class MpvAudioEngine implements AudioEngine {
     await _player.setAudioBuffer(const Duration(milliseconds: 200));
     await _player.setGapless(Gapless.weak);
     // A sessão de mídia mantém o app tocando em segundo plano (serviço em
-    // primeiro plano no Android) e mostra os controles do sistema.
-    await _player.setMediaSession(const MediaSession(appName: 'SoundMix'));
+    // primeiro plano no Android) e mostra os controles do sistema. Próxima e
+    // anterior só viram comandos: quem decide é a fila do app.
+    await _player.setMediaSession(const MediaSession(appName: 'SoundMix', autoApplyPlaylistNavigation: false));
     _subs.addAll([
-      _player.stream.playing.listen((v) => _emit(_state.copyWith(playing: v))),
-      _player.stream.playlist.listen((p) => _emit(_state.copyWith(index: p.index, length: p.items.length))),
+      // A intenção de tocar (não pisca enquanto a faixa carrega): é o que o
+      // botão de tocar/pausar mostra.
+      _player.stream.playWhenReady.listen((v) => _emit(_state.copyWith(playing: v))),
+      _player.stream.playlist.listen((p) => _emit(_state.copyWith(
+            index: p.index,
+            length: p.items.length,
+            currentUri: () => p.current?.uri,
+          ))),
       _player.stream.duration.listen((d) => _emit(_state.copyWith(duration: d))),
       _player.stream.completed.listen((c) => _emit(_state.copyWith(completed: c))),
       _player.stream.error.listen((e) => debugPrint('mpv: $e')),
@@ -57,6 +64,12 @@ class MpvAudioEngine implements AudioEngine {
     _states.add(next);
   }
 
+  Media _media(EngineTrack t, {Duration? start}) => Media(t.uri, start: start, extras: {
+        if (t.title != null) 'title': t.title,
+        if (t.artist != null) 'artist': t.artist,
+        if (t.album != null) 'album': t.album,
+      });
+
   @override
   EngineState get state => _state;
 
@@ -67,18 +80,46 @@ class MpvAudioEngine implements AudioEngine {
   Stream<Duration> get position => _player.stream.position;
 
   @override
-  Future<void> openQueue(List<EngineTrack> tracks, {int start = 0, bool play = true}) => _player.openAll(
+  Duration get positionNow => _player.state.playback.position;
+
+  @override
+  Stream<Uint8List?> get coverArt => _player.stream.coverArt.map((c) => c?.bytes);
+
+  @override
+  Stream<RemoteCommand> get remoteCommands => _player.stream.mediaSessionCommands
+      .map((c) => switch (c) {
+            MediaSessionCommandNext() => RemoteCommand.next,
+            MediaSessionCommandPrevious() => RemoteCommand.previous,
+            _ => null,
+          })
+      .where((c) => c != null)
+      .cast<RemoteCommand>();
+
+  @override
+  Future<void> open(List<EngineTrack> tracks, {int index = 0, bool play = true, Duration start = Duration.zero}) =>
+      _player.openAll(
         [
-          for (final t in tracks)
-            Media(Uri.file(t.path).toString(), extras: {
-              if (t.title != null) 'title': t.title,
-              if (t.artist != null) 'artist': t.artist,
-              if (t.album != null) 'album': t.album,
-            }),
+          for (var i = 0; i < tracks.length; i++)
+            _media(tracks[i], start: i == index && start > Duration.zero ? start : null),
         ],
         play: play,
-        index: start,
+        index: index,
       );
+
+  @override
+  Future<void> append(EngineTrack track) => _player.add(_media(track));
+
+  @override
+  Future<void> insert(int index, EngineTrack track) => _player.insert(index, _media(track));
+
+  @override
+  Future<void> removeAt(int index) => _player.remove(index);
+
+  @override
+  Future<void> replaceAt(int index, EngineTrack track) => _player.replace(index, _media(track));
+
+  @override
+  Future<void> stop() => _player.stop();
 
   @override
   Future<void> play() => _player.play();
@@ -90,16 +131,16 @@ class MpvAudioEngine implements AudioEngine {
   Future<void> togglePlay() => _state.playing ? _player.pause() : _player.play();
 
   @override
-  Future<void> next() => _player.next();
+  Future<bool> next() => _player.next();
 
   @override
-  Future<void> previous() => _player.previous();
-
-  @override
-  Future<void> jump(int index) => _player.jump(index);
+  Future<bool> previous() => _player.previous();
 
   @override
   Future<void> seek(Duration position) => _player.seek(position);
+
+  @override
+  Future<void> setRepeatOne(bool on) => _player.setLoop(on ? Loop.file : Loop.off);
 
   @override
   Future<void> dispose() async {

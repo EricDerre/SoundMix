@@ -62,12 +62,22 @@ Etapas (começada em 27/11/2026):
    Pendente:
    - capas mais rápidas: ~0,65 s por álbum em Dart puro; dá para usar a decodificação nativa ou as miniaturas do próprio Android;
    - testar o seletor de pastas no Windows.
-4. [ ] **Player e filas:**
+4. [x] **Player e filas:**
    - filas estilo Musicolet e gapless;
    - retomar de onde parou, aleatório e repetir;
    - mini-player e tela do player;
    - controles do sistema: notificação, tela de bloqueio e SMTC. O `mpv_audio_kit` já traz a sessão de mídia (Media3 no Android).
    - botões do fone.
+
+   ✅ 08/12/2026. Como ficou:
+   - **Fila no app:** o `QueuePlayer` guarda a fila inteira, e o mpv recebe só a anterior, a atual e a próxima. Isso mantém o gapless e os botões do sistema, com filas de qualquer tamanho.
+   - **Comandos:** próxima e anterior da notificação, da tela de bloqueio e do fone chegam como comandos para o app.
+   - **Banco v3:** até 20 filas guardadas, cada uma com a faixa e o ponto em que parou. O app retoma a última ao abrir.
+   - **Tela do player:** repetir (desligado, a fila ou esta música) e embaralhar.
+   - **Aba Fila:** reordenar, tirar, pular e trocar entre as filas. Os Ajustes foram para a engrenagem no topo (no Windows, ficam na barra lateral).
+   - **Nas faixas:** "Tocar a seguir", "Adicionar à fila", "Ir para o álbum/artista", e o botão "Aleatório" nas listas.
+
+   No celular, tudo isso funcionou, inclusive a notificação, a tela de bloqueio e os botões do fone: 1 toque pausa, 2 toques e o "próxima" do Bluetooth avançam. No Windows, o teste de integração confirmou com o mpv de verdade que a fila avança sozinha no fim da faixa.
 5. [ ] **Bateria:**
    - posição só com o app visível. Hoje o `mpv_audio_kit` manda a posição até 30 vezes por segundo mesmo sem ninguém ouvindo, e é isso que acorda o Flutter/Dart com a tela apagada;
    - buffer de áudio maior;

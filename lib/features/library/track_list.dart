@@ -6,14 +6,18 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/db/app_database.dart';
 import '../player/player_controller.dart';
 import 'library_providers.dart';
+import 'track_actions.dart';
 import 'track_row.dart';
 
 /// Lista de faixas com capa, destaque da que está tocando e um cabeçalho
 /// opcional. Tocar uma faixa toca a lista a partir dela.
 class TrackList extends ConsumerStatefulWidget {
-  const TrackList({super.key, required this.tracks, this.header});
+  const TrackList({super.key, required this.tracks, required this.queueName, this.header});
 
   final List<Track> tracks;
+
+  /// Nome da fila criada ao tocar daqui ("Todas as músicas", o álbum...).
+  final String queueName;
   final Widget? header;
 
   @override
@@ -49,7 +53,8 @@ class _TrackListState extends ConsumerState<TrackList> {
                 track: tracks[i],
                 coverPath: covers[tracks[i].albumKey]?.small,
                 selected: tracks[i].id == currentId,
-                onTap: () => ref.read(playerProvider.notifier).playFrom(tracks, i),
+                onTap: () => ref.read(playerProvider.notifier).playFrom(tracks, i, name: widget.queueName),
+                onLongPress: () => showTrackActions(context, ref, tracks[i]),
               ),
               childCount: tracks.length,
             ),
@@ -62,9 +67,10 @@ class _TrackListState extends ConsumerState<TrackList> {
 
 /// Botões de tocar tudo, para o topo das páginas de álbum, artista etc.
 class PlayAllBar extends ConsumerWidget {
-  const PlayAllBar({super.key, required this.tracks, this.info});
+  const PlayAllBar({super.key, required this.tracks, required this.queueName, this.info});
 
   final List<Track> tracks;
+  final String queueName;
   final String? info;
 
   @override
@@ -80,10 +86,16 @@ class PlayAllBar extends ConsumerWidget {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
+          IconButton.outlined(
+            tooltip: 'Tocar em ordem aleatória',
+            icon: const Icon(Icons.shuffle),
+            onPressed: tracks.isEmpty ? null : () => ref.read(playerProvider.notifier).playShuffled(tracks, name: queueName),
+          ),
+          const SizedBox(width: 8),
           FilledButton.icon(
             icon: const Icon(Icons.play_arrow),
             label: const Text('Tocar'),
-            onPressed: tracks.isEmpty ? null : () => ref.read(playerProvider.notifier).playFrom(tracks, 0),
+            onPressed: tracks.isEmpty ? null : () => ref.read(playerProvider.notifier).playFrom(tracks, 0, name: queueName),
           ),
         ],
       ),
@@ -106,7 +118,7 @@ class TrackListPage extends ConsumerWidget {
       body: value.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
-        data: (list) => TrackList(tracks: list, header: PlayAllBar(tracks: list)),
+        data: (list) => TrackList(tracks: list, queueName: title, header: PlayAllBar(tracks: list, queueName: title)),
       ),
     );
   }

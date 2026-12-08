@@ -43,8 +43,14 @@ No Flutter 3.50, `package:flutter/material.dart` está obsoleto: usar o pacote `
 O app fica na raiz do repositório (`pubspec.yaml`, `lib/`, `android/`, `windows/`), com o identificador `io.github.ericderre.soundmix`.
 
 - `lib/app/` — a moldura: tema, navegação entre as áreas e o lugar do mini-player.
+  - No celular, a barra de baixo tem Biblioteca, Fila, Baixar, Reconhecer e Studio, e os Ajustes ficam na engrenagem do topo.
+  - No Windows, a barra lateral tem as seis áreas.
 - `lib/core/` — tudo que não é tela:
   - `audio/`: `AudioEngine` e `MpvAudioEngine`;
+  - `playback/`: o `QueuePlayer`, com as filas estilo Musicolet:
+    - a fila inteira fica no app e no banco;
+    - o motor recebe só a anterior, a atual e a próxima;
+    - próxima e anterior do sistema chegam como comandos (`autoApplyPlaylistNavigation: false`);
   - `db/`: `library.drift`, `AppDatabase` e as migrações;
   - `library/`:
     - `LibrarySource`: MediaStore ou pastas;
@@ -131,6 +137,15 @@ O app fica na raiz do repositório (`pubspec.yaml`, `lib/`, `android/`, `windows
 - O drift cria uma classe de dados para cada tabela (`album_covers` → `AlbumCover`). Não dê esse nome a widgets: a capa na tela é `AlbumArt`.
 - O banco de teste que o `SchemaVerifier` do drift monta não cria os gatilhos. Para um teste de migração fiel, recrie-os a partir da foto em `drift_schemas/` (ver `test/drift/app_database/migration_test.dart`).
 - No Riverpod 3, `ProviderListenable` e outros tipos avançados vêm de `package:flutter_riverpod/misc.dart`.
+- O Flutter 3.50 tem um `RepeatMode` próprio (do `RepeatingAnimationBuilder`). O modo de repetir da fila é `QueueRepeat`.
+- **Testes de tela com o `QueuePlayer`:**
+  - rode a fila no relógio de mentira do teste (sem `runAsync`), e avance com `tester.pump(...)` em vez de esperar com `await`: o drift usa timers por dentro;
+  - no fim, chame `queue.dispose()` para cancelar o timer que salva o ponto.
+- O `ReorderableListView` do Flutter 3.50 usa `onReorderItem`, que já entrega o índice de destino ajustado. O `onReorder` está obsoleto.
+- **`mpv_audio_kit`:**
+  - o `completed` só vale no fim da última faixa da lista, não entre faixas;
+  - o botão de tocar/pausar deve seguir o `playWhenReady`, que não pisca enquanto a faixa carrega.
+- O Android cancela a autorização do adb depois de uns dias sem uso: o celular aparece como `unauthorized` até o usuário tocar em "Permitir" no pedido de depuração USB.
 - **Capas no Android:**
   - ler `cover.jpg` da pasta exigiria `READ_MEDIA_IMAGES`, então lá só vale a capa embutida;
   - extrair em Dart puro custa ~0,65 s por álbum em cada isolate, ou seja, 20–27 s para 163 álbuns na primeira vez.
