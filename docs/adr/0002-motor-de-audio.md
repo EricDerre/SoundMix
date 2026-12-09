@@ -28,4 +28,13 @@ O player precisa tocar Opus/AAC/FLAC/MP3 com gapless, EQ ajustável ao vivo, esp
   - O processo do app gasta ~12,7% de um núcleo, contra ~3,7% do Musicolet, quase tudo nos núcleos pequenos a 576 MHz. A diferença de energia é pequena, mas dá para reduzir.
   - Por thread: ~8% no mpv (decodificação e entrega do áudio) e ~4% no Flutter/Dart, que acorda ~28 vezes por segundo, provavelmente com as atualizações de posição. Pausado, o app cai para 0,03%.
   - Na Fase 1: desligar as atualizações de posição com a tela apagada, usar um buffer de áudio maior e medir de novo.
+- **Correção (08/12/2026, Fase 1 etapa 5).** Medido de novo, com o app de verdade e o mesmo álbum nos dois apps, pelo `tools/perf/threads.sh`. O Musicolet gasta mais que o SoundMix:
+  - processo: 12,7% de um núcleo, contra 9,5% do SoundMix;
+  - somando audioserver e HAL: 19,2% contra 17,9%;
+  - pausado: 0,33% contra 0,02%.
+
+  O "~3,7%" de 27/11 estava errado: o teste lia o processo errado do Musicolet, e a fila dele acabou antes. Ficam três conclusões:
+  - buffer de áudio maior (1–2 s) não reduz as acordadas do mpv, que seguem o ritmo do AAudio: fica em 200 ms;
+  - saída em 16 bits não reduz o audioserver: fica o padrão;
+  - a posição repassada pelo `mpv_audio_kit` ainda custa ~3,7% com a tela apagada, e só uma mudança no pacote resolve isso.
 - (−) O HyperOS encerra processos em segundo plano que gastam mais de 2% de CPU em 25 min com a tela apagada: pausado, o player precisa parar timers e consultas e ter o estado salvo.

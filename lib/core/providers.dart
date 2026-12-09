@@ -16,6 +16,7 @@ import 'library/library_scanner.dart';
 import 'library/library_source.dart';
 import 'library/media_store_source.dart';
 import 'library/tag_reader.dart';
+import 'playback/leveler.dart';
 import 'playback/queue_player.dart';
 import 'settings/settings_repository.dart';
 
@@ -25,6 +26,9 @@ final audioEngineProvider = Provider<AudioEngine>((ref) => throw UnimplementedEr
 
 /// A fila de reprodução (criada e retomada no main()).
 final queuePlayerProvider = Provider<QueuePlayer>((ref) => throw UnimplementedError('criada no main()'));
+
+/// O nivelamento de volume entre músicas (criado no main()).
+final levelerProvider = Provider<Leveler>((ref) => throw UnimplementedError('criado no main()'));
 
 final settingsProvider = Provider<SettingsRepository>((ref) => SettingsRepository(ref.watch(databaseProvider)));
 

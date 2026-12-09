@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
+import '../../core/playback/leveler.dart';
 import '../../core/settings/settings_repository.dart';
 import '../library/library_providers.dart';
 
@@ -13,6 +14,22 @@ import '../library/library_providers.dart';
 final themeChoiceProvider = StreamProvider<ThemeChoice>((ref) => ref.watch(settingsProvider).watchTheme());
 
 final _libraryFoldersProvider = FutureProvider<List<String>>((ref) => ref.watch(settingsProvider).libraryFolders());
+
+/// O modo de nivelamento escolhido (guardado pelo próprio nivelador).
+class LevelingChoice extends Notifier<LevelingMode> {
+  @override
+  LevelingMode build() => ref.watch(levelerProvider).mode;
+
+  Future<void> set(LevelingMode mode) async {
+    state = mode;
+    await ref.read(levelerProvider).setMode(mode);
+  }
+}
+
+final levelingChoiceProvider = NotifierProvider<LevelingChoice, LevelingMode>(LevelingChoice.new);
+
+/// Quantas músicas ainda não têm a loudness medida.
+final _toMeasureProvider = StreamProvider<int>((ref) => ref.watch(databaseProvider).countToMeasure().watchSingle());
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -46,6 +63,8 @@ class SettingsPage extends ConsumerWidget {
               onSelectionChanged: (s) => ref.read(settingsProvider).setTheme(s.first),
             ),
           ),
+          const _Section('Som'),
+          const _LevelingTile(),
           const _Section('Biblioteca'),
           if (!Platform.isAndroid) ...[
             for (final folder in folders)
@@ -85,6 +104,46 @@ class SettingsPage extends ConsumerWidget {
             title: Text('SoundMix'),
             subtitle: Text('Software livre (GPL-3.0-or-later), grátis e sem anúncios.'),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LevelingTile extends ConsumerWidget {
+  const _LevelingTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(levelingChoiceProvider);
+    final left = ref.watch(_toMeasureProvider).value ?? 0;
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Nivelar volume', style: Theme.of(context).textTheme.bodyLarge),
+          const SizedBox(height: 4),
+          Text(
+            'Deixa as músicas com a mesma altura, sem comprimir o som. "Por álbum" mantém as '
+            'diferenças de volume dentro de um disco. O volume geral pode ficar um pouco mais baixo.',
+            style: style,
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<LevelingMode>(
+            segments: const [
+              ButtonSegment(value: LevelingMode.off, label: Text('Desligado')),
+              ButtonSegment(value: LevelingMode.track, label: Text('Por faixa')),
+              ButtonSegment(value: LevelingMode.album, label: Text('Por álbum')),
+            ],
+            selected: {mode},
+            onSelectionChanged: (s) => ref.read(levelingChoiceProvider.notifier).set(s.first),
+          ),
+          if (mode != LevelingMode.off && left > 0) ...[
+            const SizedBox(height: 6),
+            Text('Medindo a altura das músicas: faltam ${left == 1 ? '1 música' : '$left músicas'}.', style: style),
+          ],
         ],
       ),
     );

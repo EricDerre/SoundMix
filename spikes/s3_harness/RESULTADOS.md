@@ -57,6 +57,8 @@ APK release arm64 com a libmpv: **24,0 MB**. Os testes rodam pela `MainActivity`
 
 ## Teste de bateria contra o Musicolet — 27/11/2026
 
+> **Correção (08/12/2026):** a conta do Musicolet abaixo (~3,7% de um núcleo) estava errada: o teste lia o processo errado e a fila dele acabou antes. Medido de novo com o app de verdade e o mesmo álbum nos dois apps, o Musicolet gasta mais que o SoundMix: 12,7% contra 9,5% no processo e 19,2% contra 17,9% somando o áudio do sistema. Ver [ADR 0002](../../docs/adr/0002-motor-de-audio.md) e a etapa 5 do [roadmap](../../docs/roadmap.md).
+
 **Como foi:** `scripts/battery.sh 25`, com o celular no cabo e a tela apagada, avisando o Android de que estava "na bateria" (`dumpsys battery unplug`).
 
 - **Fases:** repouso (10 min), Musicolet, SoundMix com a saída padrão do AAudio (modo de desempenho "none") e SoundMix com o AAudio em economia de energia ("power-saving"). As três últimas duraram 25 min cada.

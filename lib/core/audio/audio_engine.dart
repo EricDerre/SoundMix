@@ -137,5 +137,8 @@ abstract interface class AudioEngine {
   /// Repete a faixa atual sem fim.
   Future<void> setRepeatOne(bool on);
 
+  /// Ganho fixo em dB (nivelamento de volume). 0 = sem ganho.
+  Future<void> setGain(double db);
+
   Future<void> dispose();
 }

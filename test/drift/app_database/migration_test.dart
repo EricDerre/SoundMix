@@ -41,7 +41,7 @@ void main() {
     }
   });
 
-  test('1 → 2 calcula a chave de álbum das faixas que já existiam', () async {
+  test('1 → atual calcula a chave de álbum das faixas que já existiam', () async {
     final schema = await verifier.schemaAt(1);
     final old = schema.rawDatabase; // o mesmo banco que o newConnection usa
     // O banco de teste do drift não cria os gatilhos; um banco v1 de verdade
@@ -60,7 +60,9 @@ void main() {
     add(3, '/m/c/3.opus', '/m/c', null, null);
 
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 2);
+    // Migra até a versão atual (passa pelo passo 1 → 2): a classe de dados
+    // das faixas é a da versão atual.
+    await verifier.migrateAndValidate(db, db.schemaVersion);
     final keys = {for (final t in await db.select(db.tracks).get()) t.id: t.albumKey};
     expect(keys[1], 'album um\u0001varios artistas');
     expect(keys[2], 'greatest hits\u0001/m/b');
@@ -72,6 +74,20 @@ void main() {
     expect(update.read<String>('sql'), contains('UPDATE OF title, artist, album'));
     await db.customStatement("UPDATE tracks SET title = 'Renomeada' WHERE id = 1");
     expect((await db.searchTracks(ftsQuery('renomeada'), 10).get()).single.id, 1);
+    await db.close();
+  });
+
+  test('3 → 4 começa com a loudness por medir', () async {
+    final schema = await verifier.schemaAt(3);
+    schema.rawDatabase.execute(
+      'INSERT INTO tracks (id, path, folder, size, modified_ms, added_ms, format, title, '
+      'sort_title, sort_artist, sort_album) VALUES (1, ?, ?, 1, 1, 1, ?, ?, ?, ?, ?)',
+      ['/m/a.opus', '/m', 'opus', 'A', 'a', '', ''],
+    );
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 4);
+    final t = (await db.select(db.tracks).get()).single;
+    expect((t.loudnessState, t.loudness, t.truePeak), (0, null, null));
     await db.close();
   });
 }

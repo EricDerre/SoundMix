@@ -21,7 +21,7 @@ class AppDatabase extends _$AppDatabase {
       ));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -43,6 +43,12 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(schema.queues);
             await m.createTable(schema.queueItems);
             await m.createIndex(schema.queueItemsByTrack);
+          },
+          // v4: loudness de cada faixa (nivelamento de volume).
+          from3To4: (m, schema) async {
+            await m.addColumn(schema.tracks, schema.tracks.loudnessState);
+            await m.addColumn(schema.tracks, schema.tracks.loudness);
+            await m.addColumn(schema.tracks, schema.tracks.truePeak);
           },
         ),
         beforeOpen: (details) async {
@@ -128,6 +134,27 @@ class AppDatabase extends _$AppDatabase {
   Future<Queue?> queueById(int id) => (select(queues)..where((q) => q.id.equals(id))).getSingleOrNull();
 
   Future<void> deleteQueue(int id) => (delete(queues)..where((q) => q.id.equals(id))).go();
+
+  // ---------------------------------------------------------------- loudness
+
+  /// Guarda a medição de uma faixa ([loudness] nulo = não deu para medir).
+  Future<void> saveLoudness(int trackId, {double? loudness, double? truePeak}) =>
+      (update(tracks)..where((t) => t.id.equals(trackId))).write(TracksCompanion(
+        loudnessState: Value(loudness == null ? 2 : 1),
+        loudness: Value(loudness),
+        truePeak: Value(truePeak),
+      ));
+
+  /// Volta para "a medir" as faixas que não deu para medir.
+  Future<void> retryFailedLoudness() =>
+      (update(tracks)..where((t) => t.loudnessState.equals(2))).write(const TracksCompanion(loudnessState: Value(0)));
+
+  /// Esquece todas as medições, para medir de novo.
+  Future<void> resetLoudness() => update(tracks).write(const TracksCompanion(
+        loudnessState: Value(0),
+        loudness: Value(null),
+        truePeak: Value(null),
+      ));
 
   // ---------------------------------------------------------------- configurações
 

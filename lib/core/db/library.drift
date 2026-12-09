@@ -6,6 +6,7 @@
 --   3. escreva o passo novo em app_database.dart.
 -- Versão 2: chave de álbum nas faixas e tabela de capas.
 -- Versão 3: filas de reprodução (estilo Musicolet) e a posição salva.
+-- Versão 4: loudness de cada faixa (EBU R128), para o nivelamento de volume.
 
 CREATE TABLE tracks (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -37,7 +38,14 @@ CREATE TABLE tracks (
   sort_album TEXT NOT NULL,
   -- v2. Identidade do álbum: nome do álbum + artista do álbum (ou a pasta,
   -- quando falta o artista do álbum). Vazio = faixa sem álbum.
-  album_key TEXT NOT NULL DEFAULT ''
+  album_key TEXT NOT NULL DEFAULT '',
+  -- v4. Loudness (EBU R128) para nivelar o volume: 0 = ainda não medida,
+  -- 1 = medida, 2 = não deu para medir. Zerada quando o arquivo muda.
+  loudness_state INTEGER NOT NULL DEFAULT 0,
+  -- Altura média integrada, em LUFS.
+  loudness REAL,
+  -- Pico real, em dBTP.
+  true_peak REAL
 );
 
 CREATE INDEX tracks_by_title ON tracks (sort_title);
@@ -201,5 +209,26 @@ queueTracks: SELECT t.* FROM queue_items i
   INNER JOIN tracks t ON t.id = i.track_id
   WHERE i.queue_id = :queueId
   ORDER BY i.idx;
+
+-- Nivelamento: faixas ainda sem medição (primeiro as de :first, se houver).
+tracksToMeasure: SELECT id, path FROM tracks WHERE loudness_state = 0
+  ORDER BY id IN :first DESC, id
+  LIMIT :limit;
+
+-- As medições das faixas de um álbum, para o ganho por álbum.
+albumLoudness: SELECT loudness, true_peak, duration_ms FROM tracks
+  WHERE album_key = :albumKey AND loudness_state = 1;
+
+trackLoudness: SELECT loudness_state, loudness, true_peak FROM tracks WHERE id = :id;
+
+-- A loudness da faixa típica (a mediana das medidas), para as faixas sem medição.
+medianLoudness: SELECT loudness FROM tracks WHERE loudness_state = 1
+  ORDER BY loudness
+  LIMIT 1 OFFSET (SELECT COUNT(*) FROM tracks WHERE loudness_state = 1) / 2;
+
+countToMeasure: SELECT COUNT(*) FROM tracks WHERE loudness_state = 0;
+
+-- Quantas faixas em cada estado da medição (para o log).
+loudnessCounts: SELECT loudness_state, COUNT(*) AS n FROM tracks GROUP BY loudness_state;
 
 settingValue: SELECT value FROM settings WHERE name = :name;

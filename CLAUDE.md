@@ -10,6 +10,10 @@ Antes de mexer em qualquer área, ler o resumo [docs/00-resumo-pesquisa.md](docs
 - **Pesquisar e validar antes de implementar** pontos críticos: spike pequeno + ADR em `docs/adr/`.
 - Download **só com yt-dlp local**: nunca usar sites ou APIs de conversão de terceiros. Nunca usar cookies/conta Google no downloader.
 - Desenvolvimento nesta máquina (Windows 11, Ryzen 7 5800H, GTX 1650, 16 GB).
+- **Qualidade de áudio sempre a melhor possível com o que está instalado** (pedido do usuário, 08/12/2026):
+  - cada arquivo toca no formato e na taxa (kHz) dele, sem recodificar nem reamostrar no app; o aparelho faz a conversão final que o hardware exige;
+  - nada que piore o som para economizar bateria;
+  - o nivelamento de volume entre músicas é por ganho fixo (EBU R128, estilo ReplayGain), com proteção de pico, e nunca por compressão dinâmica por padrão, para não achatar a música.
 - Conversa e documentação em português (BR); código, identificadores e mensagens de commit em inglês.
 
 ## Licença (decidida em 26/11/2026)
@@ -23,6 +27,8 @@ Antes de mexer em qualquer área, ler o resumo [docs/00-resumo-pesquisa.md](docs
 Decidido: Flutter (stable ~3.50 / Dart ~3.14) para Android (minSdk 24) e Windows 10+; yt-dlp com runtime JS (Deno no Windows; QuickJS no Android via `youtubedl-android`).
 
 Motor do player: `mpv_audio_kit` (ADR 0002 — validado no Windows e no Android), atrás da interface `AudioEngine`. No Android, toca com o AAudio em economia de energia (o mesmo caminho de áudio do Musicolet).
+
+Nivelamento de volume (ADR 0007): um segundo mpv, mudo, mede a loudness EBU R128 de cada arquivo com o filtro `ebur128`. O resultado vira um ganho fixo no `volume-gain`, por faixa ou por álbum, com alvo de −18 LUFS e pico até −1 dBTP.
 
 Notificação e tela de bloqueio: o player de mídia do sistema, alimentado pela sessão de mídia, sem permissões extras. O visualizador animado fica só dentro do app (ADR 0005). A tela de bloqueio própria foi validada no spike S7 e fica como opção futura.
 
@@ -46,11 +52,12 @@ O app fica na raiz do repositório (`pubspec.yaml`, `lib/`, `android/`, `windows
   - No celular, a barra de baixo tem Biblioteca, Fila, Baixar, Reconhecer e Studio, e os Ajustes ficam na engrenagem do topo.
   - No Windows, a barra lateral tem as seis áreas.
 - `lib/core/` — tudo que não é tela:
-  - `audio/`: `AudioEngine` e `MpvAudioEngine`;
+  - `audio/`: `AudioEngine` e `MpvAudioEngine`; a loudness (`loudness.dart`) e o `MpvLoudnessAnalyzer`, que mede cada arquivo;
   - `playback/`: o `QueuePlayer`, com as filas estilo Musicolet:
     - a fila inteira fica no app e no banco;
     - o motor recebe só a anterior, a atual e a próxima;
     - próxima e anterior do sistema chegam como comandos (`autoApplyPlaylistNavigation: false`);
+  - `playback/` também tem o `Leveler`, que aplica o ganho do nivelamento na troca de faixa e escolhe o que medir;
   - `db/`: `library.drift`, `AppDatabase` e as migrações;
   - `library/`:
     - `LibrarySource`: MediaStore ou pastas;
@@ -58,10 +65,10 @@ O app fica na raiz do repositório (`pubspec.yaml`, `lib/`, `android/`, `windows
     - a varredura incremental;
     - capas: `CoverExtractor` e `CoverStore`, uma por álbum, em miniaturas de 128 e 512 px;
   - `settings/` e `text/` (ordenação, chave de álbum e busca);
-  - `diagnostics/`: o medidor de quadros;
+  - `diagnostics/`: o medidor de quadros e as chaves de desenvolvimento;
   - `providers.dart`: os serviços entregues às telas pelo Riverpod.
 
-  Tudo que depende de plataforma ou de biblioteca nativa fica atrás de uma interface, com implementações por plataforma. As interfaces que já existem são `AudioEngine`, `TagReader`, `LibrarySource` e `CoverExtractor`; as próximas serão `Downloader`, `Recognizer`, `StemSeparator` e `SyncTransport`. Trocar um motor não pode exigir mexer nas telas.
+  Tudo que depende de plataforma ou de biblioteca nativa fica atrás de uma interface, com implementações por plataforma. As interfaces que já existem são `AudioEngine`, `TagReader`, `LibrarySource`, `CoverExtractor` e `LoudnessAnalyzer`; as próximas serão `Downloader`, `Recognizer`, `StemSeparator` e `SyncTransport`. Trocar um motor não pode exigir mexer nas telas.
 - `lib/features/<área>/` — telas e estado por área. Hoje: `library`, `player` e `settings`. Depois: `downloader`, `recognition`, `studio` e `sync`.
 - `native/` — C/C++ compartilhado via FFI (DSP do Studio etc.); ainda não existe.
 - **Android:** o motor do Flutter nasce com o processo (`SoundMixApplication.kt`) e fica guardado. A `MainActivity` só se liga a ele, então a música continua depois do "Voltar" e de tirar o app dos recentes.
@@ -77,6 +84,8 @@ O app fica na raiz do repositório (`pubspec.yaml`, `lib/`, `android/`, `windows
   4. rode `flutter test test/drift`.
 
   Nunca edite uma foto de versão já lançada.
+- **CPU com a tela apagada, por thread:** com o app tocando, rode `PERF_OUT=<pasta> tools/perf/threads.sh`. Para o Musicolet, use também `PERF_PKG=in.krosbits.musicolet PERF_PROC=in.krosbits.musicolet:musicolet`.
+- **Chaves de desenvolvimento** (só com `--dart-define=SOUNDMIX_DEV_KNOBS=true`): `adb shell setprop debug.soundmix.audio_buffer_ms 2000` e `debug.soundmix.audio_format s16`. Valem na próxima abertura do app.
 - **Desempenho no celular:** compile com `flutter build apk --profile --target-platform android-arm64 --dart-define=SOUNDMIX_FRAME_STATS=true`. Role com `adb shell input swipe` e leia `adb logcat -s flutter | grep "SoundMix quadros"`.
 - `flutter test`: testes de lógica e de tela, sem som e sem arquivos.
 - `flutter test integration_test -d windows`: o app de verdade com o mpv, lendo a pasta de teste `develop\tmp\s3-media`.
@@ -113,6 +122,7 @@ O app fica na raiz do repositório (`pubspec.yaml`, `lib/`, `android/`, `windows
   Para testar, o adb muda as permissões da Xiaomi com `appops set <pacote> 10020 allow`.
 - No HyperOS, `cmd media_session volume --set` muda o volume do dispositivo "default", e não o do alto-falante (o `--get` lê o do alto-falante). Em testes, mudar o volume pelas teclas (`input keyevent KEYCODE_VOLUME_UP/DOWN`) e conferir no `dumpsys audio` (STREAM_MUSIC, `2 (speaker)`).
 - O HyperOS encerra processos em segundo plano que gastam mais de 2% de CPU em 25 min com a tela apagada (`ScreenOffCPUCheckKill`): o player pausado precisa ficar quieto.
+- No HyperOS, tirar dos recentes o app sem tocar encerra o processo (`am_kill` com `SwipeUpClean`). A medição da biblioteca para e recomeça na próxima abertura.
 - Teste de bateria pelo cabo mede tempo de CPU, não energia: no cabo, o celular não dorme (o repouso já gasta ~53% de um núcleo), e o `batterystats` não estima mAh neste celular.
 - O MediaStore classifica `.webm` como vídeo: um app que lê arquivos `.webm` precisa de `READ_MEDIA_VIDEO` (sem ela, `EACCES`). O downloader grava `.opus`.
 - O microfone embutido do notebook (Windows/Realtek) corta música em volume moderado (supressão de ruído). Para reconhecer o que toca no PC, usar o áudio interno (WASAPI loopback).
@@ -144,8 +154,24 @@ O app fica na raiz do repositório (`pubspec.yaml`, `lib/`, `android/`, `windows
 - O `ReorderableListView` do Flutter 3.50 usa `onReorderItem`, que já entrega o índice de destino ajustado. O `onReorder` está obsoleto.
 - **`mpv_audio_kit`:**
   - o `completed` só vale no fim da última faixa da lista, não entre faixas;
-  - o botão de tocar/pausar deve seguir o `playWhenReady`, que não pisca enquanto a faixa carrega.
+  - o botão de tocar/pausar deve seguir o `playWhenReady`, que não pisca enquanto a faixa carrega;
+  - os fluxos (`stream.*`) repetem o último valor para quem começa a escutar: ao abrir um arquivo, o `completed` ainda chega `true`, do anterior. Só vale um `true` depois de um `false`;
+  - a medição de loudness nativa (`stream.loudnessScan`) é uma só por processo: se o player principal carrega um arquivo no meio dela, o resultado sai com a loudness desse arquivo, sem aviso. Por isso o app mede com um player à parte e o filtro `ebur128` (ADR 0007);
+  - os picos do `ebur128` em `af-metadata` vêm lineares (1,0 = fundo de escala), não em dB;
+  - o log do FFmpeg é global no processo: o mpv entrega as mensagens `ffmpeg/*` de todas as instâncias à primeira criada (o player principal). Um arquivo estragado gera um erro por quadro de áudio, e o `logLevel` do outro player não muda isso. Não imprima todo `LogError`.
+- Depois de atualizar um plugin com código Kotlin (ex.: `mpv_audio_kit` 0.8.0 → 0.8.1), o build Android pode falhar com "Unresolved reference" a classes do próprio plugin. É o cache incremental do Kotlin, ainda da versão antiga: apague `build/<plugin>` (ex.: `build/mpv_audio_kit`) e compile de novo.
+- **Bateria (etapa 5, 08/12/2026):**
+  - um buffer de áudio maior não reduz as acordadas do mpv no Android, porque o AAudio puxa o áudio no próprio ritmo (~20/s);
+  - a saída em 16 bits também não reduz o audioserver;
+  - o que ainda custa ~3,7% com a tela apagada é a posição que o `mpv_audio_kit` repassa ao Dart.
 - O Android cancela a autorização do adb depois de uns dias sem uso: o celular aparece como `unauthorized` até o usuário tocar em "Permitir" no pedido de depuração USB.
 - **Capas no Android:**
   - ler `cover.jpg` da pasta exigiria `READ_MEDIA_IMAGES`, então lá só vale a capa embutida;
   - extrair em Dart puro custa ~0,65 s por álbum em cada isolate, ou seja, 20–27 s para 163 álbuns na primeira vez.
+- Nem todo arquivo do projeto segue o `dart format`: formatar um arquivo inteiro reescreve linhas que você não mudou. Formate à mão só o trecho novo.
+- O `debugPrint` do Flutter solta no máximo 12 KB/s e segura o resto na fila. Numa enxurrada de linhas, as seguintes saem com minutos de atraso, e o horário do logcat deixa de valer para medir tempo.
+- **A biblioteca do celular tem arquivos estragados:**
+  - 8 vazios (0 bytes);
+  - 15 `.m4a` de um app de download, com o MP4 fragmentado mal finalizado. O MediaStore fica sem a duração deles.
+
+  Ver ADR 0007.

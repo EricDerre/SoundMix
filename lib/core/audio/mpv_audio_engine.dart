@@ -15,20 +15,33 @@ class MpvAudioEngine implements AudioEngine {
   /// Cria e configura o motor. Chame [MpvAudioKit.ensureInitialized] antes, no
   /// isolate principal: a sessão de mídia só funciona nele. [audioDriver] troca
   /// a saída de áudio (nos testes, `null` toca em tempo real sem som).
-  static Future<MpvAudioEngine> create({String? audioDriver}) async {
+  static Future<MpvAudioEngine> create({
+    String? audioDriver,
+    Duration audioBuffer = defaultAudioBuffer,
+    String? audioFormat,
+  }) async {
     final player = Player(configuration: const PlayerConfiguration(resumePlayback: false));
     await player.initialized;
     final engine = MpvAudioEngine._(player);
-    await engine._configure(audioDriver);
+    if (audioFormat != null) await player.setRawProperty('audio-format', audioFormat);
+    await engine._configure(audioDriver, audioBuffer);
     return engine;
   }
 
+  /// Quanto áudio o mpv decodifica adiantado. Mais buffer = o mpv acorda menos
+  /// vezes por segundo (bateria), mas uma mudança de EQ demora mais a soar.
+  static const defaultAudioBuffer = Duration(milliseconds: 200);
+
   final Player _player;
+
+  /// O ganho que o mpv aplica agora, em dB (testes e diagnóstico).
+  Future<double?> gainNow() async => double.tryParse(await _player.getRawProperty('volume-gain') ?? '');
+
   final _states = StreamController<EngineState>.broadcast();
   final _subs = <StreamSubscription<Object?>>[];
   EngineState _state = const EngineState();
 
-  Future<void> _configure(String? audioDriver) async {
+  Future<void> _configure(String? audioDriver, Duration audioBuffer) async {
     if (audioDriver != null) {
       await _player.setAudioDriver(audioDriver);
     } else if (Platform.isAndroid) {
@@ -37,7 +50,7 @@ class MpvAudioEngine implements AudioEngine {
       await _player.setRawProperty('aaudio-performance-mode', 'power-saving');
       await _player.setAudioDriver('aaudio');
     }
-    await _player.setAudioBuffer(const Duration(milliseconds: 200));
+    await _player.setAudioBuffer(audioBuffer);
     await _player.setGapless(Gapless.weak);
     // A sessão de mídia mantém o app tocando em segundo plano (serviço em
     // primeiro plano no Android) e mostra os controles do sistema. Próxima e
@@ -54,8 +67,32 @@ class MpvAudioEngine implements AudioEngine {
           ))),
       _player.stream.duration.listen((d) => _emit(_state.copyWith(duration: d))),
       _player.stream.completed.listen((c) => _emit(_state.copyWith(completed: c))),
-      _player.stream.error.listen((e) => debugPrint('mpv: $e')),
+      _player.stream.error.listen(_printError),
     ]);
+  }
+
+  /// Erros de log por faixa que vão para o console; o resto só é contado.
+  static const _logErrorsPerTrack = 3;
+  int _logErrors = 0;
+  Object? _logErrorsTrack;
+
+  /// Um arquivo estragado gera um erro de log por quadro de áudio (milhares
+  /// por música), e o log do FFmpeg de todos os players chega a este, o
+  /// primeiro criado: inclusive o do player que mede a loudness. Imprimir
+  /// tudo custou ~180 mil linhas e meia hora de console num teste no celular.
+  void _printError(PlayerError e) {
+    if (e is LogError) {
+      final track = _state.currentUri;
+      if (track != _logErrorsTrack) {
+        _logErrorsTrack = track;
+        _logErrors = 0;
+      }
+      if (++_logErrors > _logErrorsPerTrack) {
+        if (_logErrors == _logErrorsPerTrack + 1) debugPrint('mpv: mais erros de log nesta faixa; não serão mostrados');
+        return;
+      }
+    }
+    debugPrint('mpv: $e');
   }
 
   void _emit(EngineState next) {
@@ -141,6 +178,9 @@ class MpvAudioEngine implements AudioEngine {
 
   @override
   Future<void> setRepeatOne(bool on) => _player.setLoop(on ? Loop.file : Loop.off);
+
+  @override
+  Future<void> setGain(double db) => _player.setVolumeGain(db);
 
   @override
   Future<void> dispose() async {

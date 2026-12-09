@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'dart:math';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soundmix/core/audio/audio_engine.dart';
 import 'package:soundmix/core/db/app_database.dart';
@@ -239,5 +240,24 @@ void main() {
     await qp.settled();
     await db.deleteTracks([tracks[5].id]);
     expect((await db.queueTracks(qp.state.queueId!).get()).length, 5);
+  });
+
+  test('pausado, a fila não deixa timer rodando (o app fica quieto)', () {
+    fakeAsync((fake) {
+      final e = FakeAudioEngine();
+      final p = QueuePlayer(engine: e, db: db, nowMs: () => 1000);
+      p.init();
+      fake.elapse(const Duration(milliseconds: 50));
+      p.playList(tracks);
+      fake.elapse(const Duration(milliseconds: 50));
+      expect(e.playing, isTrue);
+      expect(fake.periodicTimerCount, 1, reason: 'tocando: o timer que salva o ponto');
+      p.togglePlay();
+      fake.elapse(const Duration(milliseconds: 50));
+      expect(e.playing, isFalse);
+      expect(fake.periodicTimerCount, 0, reason: 'pausado: nenhum timer');
+      p.dispose();
+      fake.flushMicrotasks();
+    });
   });
 }

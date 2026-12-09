@@ -118,5 +118,9 @@ TracksCompanion trackRow(SourceFile f, TrackTags t, {required int nowMs}) {
     sortArtist: sortKey(artist),
     sortAlbum: sortKey(album),
     albumKey: Value(albumKey(album: album, albumArtist: ok ? t.albumArtist : null, folder: f.folder)),
+    // Arquivo novo ou alterado: a loudness precisa ser medida de novo.
+    loudnessState: const Value(0),
+    loudness: const Value(null),
+    truePeak: const Value(null),
   );
 }

@@ -264,6 +264,40 @@ class Tracks extends Table with TableInfo<Tracks, Track> {
     $customConstraints: 'NOT NULL DEFAULT \'\'',
     defaultValue: const CustomExpression('\'\''),
   );
+  static const VerificationMeta _loudnessStateMeta = const VerificationMeta(
+    'loudnessState',
+  );
+  late final GeneratedColumn<int> loudnessState = GeneratedColumn<int>(
+    'loudness_state',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0',
+    defaultValue: const CustomExpression('0'),
+  );
+  static const VerificationMeta _loudnessMeta = const VerificationMeta(
+    'loudness',
+  );
+  late final GeneratedColumn<double> loudness = GeneratedColumn<double>(
+    'loudness',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _truePeakMeta = const VerificationMeta(
+    'truePeak',
+  );
+  late final GeneratedColumn<double> truePeak = GeneratedColumn<double>(
+    'true_peak',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -291,6 +325,9 @@ class Tracks extends Table with TableInfo<Tracks, Track> {
     sortArtist,
     sortAlbum,
     albumKey,
+    loudnessState,
+    loudness,
+    truePeak,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -474,6 +511,27 @@ class Tracks extends Table with TableInfo<Tracks, Track> {
         albumKey.isAcceptableOrUnknown(data['album_key']!, _albumKeyMeta),
       );
     }
+    if (data.containsKey('loudness_state')) {
+      context.handle(
+        _loudnessStateMeta,
+        loudnessState.isAcceptableOrUnknown(
+          data['loudness_state']!,
+          _loudnessStateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('loudness')) {
+      context.handle(
+        _loudnessMeta,
+        loudness.isAcceptableOrUnknown(data['loudness']!, _loudnessMeta),
+      );
+    }
+    if (data.containsKey('true_peak')) {
+      context.handle(
+        _truePeakMeta,
+        truePeak.isAcceptableOrUnknown(data['true_peak']!, _truePeakMeta),
+      );
+    }
     return context;
   }
 
@@ -583,6 +641,18 @@ class Tracks extends Table with TableInfo<Tracks, Track> {
         DriftSqlType.string,
         data['${effectivePrefix}album_key'],
       )!,
+      loudnessState: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}loudness_state'],
+      )!,
+      loudness: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}loudness'],
+      ),
+      truePeak: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}true_peak'],
+      ),
     );
   }
 
@@ -629,6 +699,16 @@ class Track extends DataClass implements Insertable<Track> {
   /// v2. Identidade do álbum: nome do álbum + artista do álbum (ou a pasta,
   /// quando falta o artista do álbum). Vazio = faixa sem álbum.
   final String albumKey;
+
+  /// v4. Loudness (EBU R128) para nivelar o volume: 0 = ainda não medida,
+  /// 1 = medida, 2 = não deu para medir. Zerada quando o arquivo muda.
+  final int loudnessState;
+
+  /// Altura média integrada, em LUFS.
+  final double? loudness;
+
+  /// Pico real, em dBTP.
+  final double? truePeak;
   const Track({
     required this.id,
     required this.path,
@@ -655,6 +735,9 @@ class Track extends DataClass implements Insertable<Track> {
     required this.sortArtist,
     required this.sortAlbum,
     required this.albumKey,
+    required this.loudnessState,
+    this.loudness,
+    this.truePeak,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -704,6 +787,13 @@ class Track extends DataClass implements Insertable<Track> {
     map['sort_artist'] = Variable<String>(sortArtist);
     map['sort_album'] = Variable<String>(sortAlbum);
     map['album_key'] = Variable<String>(albumKey);
+    map['loudness_state'] = Variable<int>(loudnessState);
+    if (!nullToAbsent || loudness != null) {
+      map['loudness'] = Variable<double>(loudness);
+    }
+    if (!nullToAbsent || truePeak != null) {
+      map['true_peak'] = Variable<double>(truePeak);
+    }
     return map;
   }
 
@@ -752,6 +842,13 @@ class Track extends DataClass implements Insertable<Track> {
       sortArtist: Value(sortArtist),
       sortAlbum: Value(sortAlbum),
       albumKey: Value(albumKey),
+      loudnessState: Value(loudnessState),
+      loudness: loudness == null && nullToAbsent
+          ? const Value.absent()
+          : Value(loudness),
+      truePeak: truePeak == null && nullToAbsent
+          ? const Value.absent()
+          : Value(truePeak),
     );
   }
 
@@ -786,6 +883,9 @@ class Track extends DataClass implements Insertable<Track> {
       sortArtist: serializer.fromJson<String>(json['sort_artist']),
       sortAlbum: serializer.fromJson<String>(json['sort_album']),
       albumKey: serializer.fromJson<String>(json['album_key']),
+      loudnessState: serializer.fromJson<int>(json['loudness_state']),
+      loudness: serializer.fromJson<double?>(json['loudness']),
+      truePeak: serializer.fromJson<double?>(json['true_peak']),
     );
   }
   @override
@@ -817,6 +917,9 @@ class Track extends DataClass implements Insertable<Track> {
       'sort_artist': serializer.toJson<String>(sortArtist),
       'sort_album': serializer.toJson<String>(sortAlbum),
       'album_key': serializer.toJson<String>(albumKey),
+      'loudness_state': serializer.toJson<int>(loudnessState),
+      'loudness': serializer.toJson<double?>(loudness),
+      'true_peak': serializer.toJson<double?>(truePeak),
     };
   }
 
@@ -846,6 +949,9 @@ class Track extends DataClass implements Insertable<Track> {
     String? sortArtist,
     String? sortAlbum,
     String? albumKey,
+    int? loudnessState,
+    Value<double?> loudness = const Value.absent(),
+    Value<double?> truePeak = const Value.absent(),
   }) => Track(
     id: id ?? this.id,
     path: path ?? this.path,
@@ -872,6 +978,9 @@ class Track extends DataClass implements Insertable<Track> {
     sortArtist: sortArtist ?? this.sortArtist,
     sortAlbum: sortAlbum ?? this.sortAlbum,
     albumKey: albumKey ?? this.albumKey,
+    loudnessState: loudnessState ?? this.loudnessState,
+    loudness: loudness.present ? loudness.value : this.loudness,
+    truePeak: truePeak.present ? truePeak.value : this.truePeak,
   );
   Track copyWithCompanion(TracksCompanion data) {
     return Track(
@@ -910,6 +1019,11 @@ class Track extends DataClass implements Insertable<Track> {
           : this.sortArtist,
       sortAlbum: data.sortAlbum.present ? data.sortAlbum.value : this.sortAlbum,
       albumKey: data.albumKey.present ? data.albumKey.value : this.albumKey,
+      loudnessState: data.loudnessState.present
+          ? data.loudnessState.value
+          : this.loudnessState,
+      loudness: data.loudness.present ? data.loudness.value : this.loudness,
+      truePeak: data.truePeak.present ? data.truePeak.value : this.truePeak,
     );
   }
 
@@ -940,7 +1054,10 @@ class Track extends DataClass implements Insertable<Track> {
           ..write('sortTitle: $sortTitle, ')
           ..write('sortArtist: $sortArtist, ')
           ..write('sortAlbum: $sortAlbum, ')
-          ..write('albumKey: $albumKey')
+          ..write('albumKey: $albumKey, ')
+          ..write('loudnessState: $loudnessState, ')
+          ..write('loudness: $loudness, ')
+          ..write('truePeak: $truePeak')
           ..write(')'))
         .toString();
   }
@@ -972,6 +1089,9 @@ class Track extends DataClass implements Insertable<Track> {
     sortArtist,
     sortAlbum,
     albumKey,
+    loudnessState,
+    loudness,
+    truePeak,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1001,7 +1121,10 @@ class Track extends DataClass implements Insertable<Track> {
           other.sortTitle == this.sortTitle &&
           other.sortArtist == this.sortArtist &&
           other.sortAlbum == this.sortAlbum &&
-          other.albumKey == this.albumKey);
+          other.albumKey == this.albumKey &&
+          other.loudnessState == this.loudnessState &&
+          other.loudness == this.loudness &&
+          other.truePeak == this.truePeak);
 }
 
 class TracksCompanion extends UpdateCompanion<Track> {
@@ -1030,6 +1153,9 @@ class TracksCompanion extends UpdateCompanion<Track> {
   final Value<String> sortArtist;
   final Value<String> sortAlbum;
   final Value<String> albumKey;
+  final Value<int> loudnessState;
+  final Value<double?> loudness;
+  final Value<double?> truePeak;
   const TracksCompanion({
     this.id = const Value.absent(),
     this.path = const Value.absent(),
@@ -1056,6 +1182,9 @@ class TracksCompanion extends UpdateCompanion<Track> {
     this.sortArtist = const Value.absent(),
     this.sortAlbum = const Value.absent(),
     this.albumKey = const Value.absent(),
+    this.loudnessState = const Value.absent(),
+    this.loudness = const Value.absent(),
+    this.truePeak = const Value.absent(),
   });
   TracksCompanion.insert({
     this.id = const Value.absent(),
@@ -1083,6 +1212,9 @@ class TracksCompanion extends UpdateCompanion<Track> {
     required String sortArtist,
     required String sortAlbum,
     this.albumKey = const Value.absent(),
+    this.loudnessState = const Value.absent(),
+    this.loudness = const Value.absent(),
+    this.truePeak = const Value.absent(),
   }) : path = Value(path),
        folder = Value(folder),
        size = Value(size),
@@ -1119,6 +1251,9 @@ class TracksCompanion extends UpdateCompanion<Track> {
     Expression<String>? sortArtist,
     Expression<String>? sortAlbum,
     Expression<String>? albumKey,
+    Expression<int>? loudnessState,
+    Expression<double>? loudness,
+    Expression<double>? truePeak,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1146,6 +1281,9 @@ class TracksCompanion extends UpdateCompanion<Track> {
       if (sortArtist != null) 'sort_artist': sortArtist,
       if (sortAlbum != null) 'sort_album': sortAlbum,
       if (albumKey != null) 'album_key': albumKey,
+      if (loudnessState != null) 'loudness_state': loudnessState,
+      if (loudness != null) 'loudness': loudness,
+      if (truePeak != null) 'true_peak': truePeak,
     });
   }
 
@@ -1175,6 +1313,9 @@ class TracksCompanion extends UpdateCompanion<Track> {
     Value<String>? sortArtist,
     Value<String>? sortAlbum,
     Value<String>? albumKey,
+    Value<int>? loudnessState,
+    Value<double?>? loudness,
+    Value<double?>? truePeak,
   }) {
     return TracksCompanion(
       id: id ?? this.id,
@@ -1202,6 +1343,9 @@ class TracksCompanion extends UpdateCompanion<Track> {
       sortArtist: sortArtist ?? this.sortArtist,
       sortAlbum: sortAlbum ?? this.sortAlbum,
       albumKey: albumKey ?? this.albumKey,
+      loudnessState: loudnessState ?? this.loudnessState,
+      loudness: loudness ?? this.loudness,
+      truePeak: truePeak ?? this.truePeak,
     );
   }
 
@@ -1283,6 +1427,15 @@ class TracksCompanion extends UpdateCompanion<Track> {
     if (albumKey.present) {
       map['album_key'] = Variable<String>(albumKey.value);
     }
+    if (loudnessState.present) {
+      map['loudness_state'] = Variable<int>(loudnessState.value);
+    }
+    if (loudness.present) {
+      map['loudness'] = Variable<double>(loudness.value);
+    }
+    if (truePeak.present) {
+      map['true_peak'] = Variable<double>(truePeak.value);
+    }
     return map;
   }
 
@@ -1313,7 +1466,10 @@ class TracksCompanion extends UpdateCompanion<Track> {
           ..write('sortTitle: $sortTitle, ')
           ..write('sortArtist: $sortArtist, ')
           ..write('sortAlbum: $sortAlbum, ')
-          ..write('albumKey: $albumKey')
+          ..write('albumKey: $albumKey, ')
+          ..write('loudnessState: $loudnessState, ')
+          ..write('loudness: $loudness, ')
+          ..write('truePeak: $truePeak')
           ..write(')'))
         .toString();
   }
@@ -2956,6 +3112,82 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     ).asyncMap(this.tracks.mapFromRow);
   }
 
+  Selectable<TracksToMeasureResult> tracksToMeasure(
+    List<int> first,
+    int limit,
+  ) {
+    var $arrayStartIndex = 2;
+    final expandedfirst = $expandVar($arrayStartIndex, first.length);
+    $arrayStartIndex += first.length;
+    return customSelect(
+      'SELECT id, path FROM tracks WHERE loudness_state = 0 ORDER BY id IN ($expandedfirst) DESC, id LIMIT ?1',
+      variables: [Variable<int>(limit), for (var $ in first) Variable<int>($)],
+      readsFrom: {this.tracks},
+    ).map(
+      (QueryRow row) => TracksToMeasureResult(
+        id: row.read<int>('id'),
+        path: row.read<String>('path'),
+      ),
+    );
+  }
+
+  Selectable<AlbumLoudnessResult> albumLoudness(String albumKey) {
+    return customSelect(
+      'SELECT loudness, true_peak, duration_ms FROM tracks WHERE album_key = ?1 AND loudness_state = 1',
+      variables: [Variable<String>(albumKey)],
+      readsFrom: {this.tracks},
+    ).map(
+      (QueryRow row) => AlbumLoudnessResult(
+        loudness: row.readNullable<double>('loudness'),
+        truePeak: row.readNullable<double>('true_peak'),
+        durationMs: row.readNullable<int>('duration_ms'),
+      ),
+    );
+  }
+
+  Selectable<TrackLoudnessResult> trackLoudness(int id) {
+    return customSelect(
+      'SELECT loudness_state, loudness, true_peak FROM tracks WHERE id = ?1',
+      variables: [Variable<int>(id)],
+      readsFrom: {this.tracks},
+    ).map(
+      (QueryRow row) => TrackLoudnessResult(
+        loudnessState: row.read<int>('loudness_state'),
+        loudness: row.readNullable<double>('loudness'),
+        truePeak: row.readNullable<double>('true_peak'),
+      ),
+    );
+  }
+
+  Selectable<double?> medianLoudness() {
+    return customSelect(
+      'SELECT loudness FROM tracks WHERE loudness_state = 1 ORDER BY loudness LIMIT 1 OFFSET (SELECT COUNT(*) FROM tracks WHERE loudness_state = 1) / 2',
+      variables: [],
+      readsFrom: {this.tracks},
+    ).map((QueryRow row) => row.readNullable<double>('loudness'));
+  }
+
+  Selectable<int> countToMeasure() {
+    return customSelect(
+      'SELECT COUNT(*) AS _c0 FROM tracks WHERE loudness_state = 0',
+      variables: [],
+      readsFrom: {this.tracks},
+    ).map((QueryRow row) => row.read<int>('_c0'));
+  }
+
+  Selectable<LoudnessCountsResult> loudnessCounts() {
+    return customSelect(
+      'SELECT loudness_state, COUNT(*) AS n FROM tracks GROUP BY loudness_state',
+      variables: [],
+      readsFrom: {this.tracks},
+    ).map(
+      (QueryRow row) => LoudnessCountsResult(
+        loudnessState: row.read<int>('loudness_state'),
+        n: row.read<int>('n'),
+      ),
+    );
+  }
+
   Selectable<String> settingValue(String name) {
     return customSelect(
       'SELECT value FROM settings WHERE name = ?1',
@@ -3051,6 +3283,9 @@ typedef $TracksCreateCompanionBuilder = TracksCompanion Function({
   required String sortArtist,
   required String sortAlbum,
   Value<String> albumKey,
+  Value<int> loudnessState,
+  Value<double?> loudness,
+  Value<double?> truePeak,
 });
 typedef $TracksUpdateCompanionBuilder = TracksCompanion Function({
   Value<int> id,
@@ -3078,6 +3313,9 @@ typedef $TracksUpdateCompanionBuilder = TracksCompanion Function({
   Value<String> sortArtist,
   Value<String> sortAlbum,
   Value<String> albumKey,
+  Value<int> loudnessState,
+  Value<double?> loudness,
+  Value<double?> truePeak,
 });
 
 final class $TracksReferences
@@ -3234,6 +3472,21 @@ class $TracksFilterComposer extends Composer<_$AppDatabase, Tracks> {
 
   ColumnFilters<String> get albumKey => $composableBuilder(
     column: $table.albumKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get loudnessState => $composableBuilder(
+    column: $table.loudnessState,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get loudness => $composableBuilder(
+    column: $table.loudness,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get truePeak => $composableBuilder(
+    column: $table.truePeak,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3395,6 +3648,21 @@ class $TracksOrderingComposer extends Composer<_$AppDatabase, Tracks> {
     column: $table.albumKey,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get loudnessState => $composableBuilder(
+    column: $table.loudnessState,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get loudness => $composableBuilder(
+    column: $table.loudness,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get truePeak => $composableBuilder(
+    column: $table.truePeak,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $TracksAnnotationComposer extends Composer<_$AppDatabase, Tracks> {
@@ -3490,6 +3758,17 @@ class $TracksAnnotationComposer extends Composer<_$AppDatabase, Tracks> {
   GeneratedColumn<String> get albumKey =>
       $composableBuilder(column: $table.albumKey, builder: (column) => column);
 
+  GeneratedColumn<int> get loudnessState => $composableBuilder(
+    column: $table.loudnessState,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get loudness =>
+      $composableBuilder(column: $table.loudness, builder: (column) => column);
+
+  GeneratedColumn<double> get truePeak =>
+      $composableBuilder(column: $table.truePeak, builder: (column) => column);
+
   Expression<T> queueItemsRefs<T extends Object>(
     Expression<T> Function($QueueItemsAnnotationComposer a) f,
   ) {
@@ -3569,6 +3848,9 @@ class $TracksTableManager
                 Value<String> sortArtist = const Value.absent(),
                 Value<String> sortAlbum = const Value.absent(),
                 Value<String> albumKey = const Value.absent(),
+                Value<int> loudnessState = const Value.absent(),
+                Value<double?> loudness = const Value.absent(),
+                Value<double?> truePeak = const Value.absent(),
               }) => TracksCompanion(
                 id: id,
                 path: path,
@@ -3595,6 +3877,9 @@ class $TracksTableManager
                 sortArtist: sortArtist,
                 sortAlbum: sortAlbum,
                 albumKey: albumKey,
+                loudnessState: loudnessState,
+                loudness: loudness,
+                truePeak: truePeak,
               ),
           createCompanionCallback:
               ({
@@ -3623,6 +3908,9 @@ class $TracksTableManager
                 required String sortArtist,
                 required String sortAlbum,
                 Value<String> albumKey = const Value.absent(),
+                Value<int> loudnessState = const Value.absent(),
+                Value<double?> loudness = const Value.absent(),
+                Value<double?> truePeak = const Value.absent(),
               }) => TracksCompanion.insert(
                 id: id,
                 path: path,
@@ -3649,6 +3937,9 @@ class $TracksTableManager
                 sortArtist: sortArtist,
                 sortAlbum: sortAlbum,
                 albumKey: albumKey,
+                loudnessState: loudnessState,
+                loudness: loudness,
+                truePeak: truePeak,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -4942,4 +5233,34 @@ class QueueListResult {
     required this.updatedMs,
     required this.size,
   });
+}
+
+class TracksToMeasureResult {
+  final int id;
+  final String path;
+  TracksToMeasureResult({required this.id, required this.path});
+}
+
+class AlbumLoudnessResult {
+  final double? loudness;
+  final double? truePeak;
+  final int? durationMs;
+  AlbumLoudnessResult({this.loudness, this.truePeak, this.durationMs});
+}
+
+class TrackLoudnessResult {
+  final int loudnessState;
+  final double? loudness;
+  final double? truePeak;
+  TrackLoudnessResult({
+    required this.loudnessState,
+    this.loudness,
+    this.truePeak,
+  });
+}
+
+class LoudnessCountsResult {
+  final int loudnessState;
+  final int n;
+  LoudnessCountsResult({required this.loudnessState, required this.n});
 }

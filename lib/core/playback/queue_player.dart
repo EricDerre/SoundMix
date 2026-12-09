@@ -105,9 +105,6 @@ class QueuePlayer {
     _subs
       ..add(engine.states.listen((s) => _serial(() => _onEngine(s))))
       ..add(engine.remoteCommands.listen((c) => c == RemoteCommand.next ? next() : previous()));
-    _saveTimer = Timer.periodic(saveEvery, (_) {
-      if (engine.state.playing) savePosition();
-    });
     final active = int.tryParse(await db.setting(_activeKey) ?? '');
     if (active != null) await _serial(() => _openQueue(active, play: false));
   }
@@ -216,7 +213,13 @@ class QueuePlayer {
     if (s.completed && !s.playing && _window?.next == null && _state.current != null && !_state.ended) {
       _set(_state.copyWith(ended: true));
     }
-    if (_wasPlaying && !s.playing) await savePosition();
+    if (s.playing != _wasPlaying) {
+      // O timer que salva o ponto só roda tocando: pausado, o app fica quieto
+      // (o HyperOS encerra quem gasta CPU em segundo plano com a tela apagada).
+      _saveTimer?.cancel();
+      _saveTimer = s.playing ? Timer.periodic(saveEvery, (_) => savePosition()) : null;
+      if (!s.playing) await savePosition();
+    }
     _wasPlaying = s.playing;
   }
 

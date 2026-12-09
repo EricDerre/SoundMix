@@ -234,7 +234,7 @@ packages:
     source: hosted
     version: "0.3.1"
   fake_async:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: fake_async
       sha256: "5368f224a74523e8d2e7399ea1638b37aecfca824a3cc4dfdf77bf1fa905ac44"
@@ -584,10 +584,10 @@ packages:
     dependency: "direct main"
     description:
       name: mpv_audio_kit
-      sha256: f001eba0db5cf674a9ffcaac096e4d1fa1d36b88578e1474c0810a5eb0010b54
+      sha256: "80fe3fcd2ec5e67f4c4b9133f3ae17fa76ddc11ec7972706e0d6f761cda4263e"
       url: "https://pub.dev"
     source: hosted
-    version: "0.8.0"
+    version: "0.8.1"
   native_toolchain_c:
     dependency: transitive
     description:

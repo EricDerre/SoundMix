@@ -11,6 +11,7 @@ import 'package:soundmix/app/app.dart';
 import 'package:soundmix/core/audio/audio_engine.dart';
 import 'package:soundmix/core/library/cover_store.dart';
 import 'package:soundmix/core/library/models.dart';
+import 'package:soundmix/core/playback/leveler.dart';
 import 'package:soundmix/core/playback/queue_player.dart';
 import 'package:soundmix/core/providers.dart';
 import 'package:soundmix/features/library/library_providers.dart';
@@ -35,14 +36,17 @@ void main() {
     // usa timers por dentro, então em vez de esperar com await, o teste avança
     // o relógio (pump) até a fila ficar pronta.
     final queue = QueuePlayer(engine: engine, db: db);
+    final leveler = Leveler(
+        engine: engine, db: db, analyzer: FakeLoudnessAnalyzer(), queue: queue, libraryAllowed: () => false);
     var ready = false;
-    unawaited(queue.init().then((_) => ready = true));
+    unawaited(queue.init().then((_) => leveler.init()).then((_) => ready = true));
 
     await tester.pumpWidget(ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(db),
         audioEngineProvider.overrideWithValue(engine),
         queuePlayerProvider.overrideWithValue(queue),
+        levelerProvider.overrideWithValue(leveler),
         librarySourceProvider.overrideWithValue(source),
         tagReaderProvider.overrideWithValue(reader),
         coverStoreProvider.overrideWithValue(coverStore),
@@ -94,6 +98,12 @@ void main() {
     await tester.tap(find.byTooltip('Ajustes').first);
     await _settle(tester);
     expect(find.text('Aparência'), findsOneWidget);
+    // Nivelar volume: por faixa por padrão; a escolha vai para o nivelador.
+    expect(find.text('Nivelar volume'), findsOneWidget);
+    expect(leveler.mode, LevelingMode.track);
+    await tester.tap(find.text('Por álbum'));
+    await _settle(tester);
+    expect(leveler.mode, LevelingMode.album);
     await tester.pageBack();
     await _settle(tester);
     await tester.tap(find.text('Biblioteca'));
@@ -116,6 +126,7 @@ void main() {
     // por isso o close roda em tempo real (runAsync).
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
+    unawaited(leveler.dispose());
     unawaited(queue.dispose()); // cancela o timer que salva o ponto
     await tester.pump(const Duration(milliseconds: 10));
     await tester.runAsync(db.close);

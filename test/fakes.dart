@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:soundmix/core/audio/audio_engine.dart';
+import 'package:soundmix/core/audio/loudness.dart';
 import 'package:soundmix/core/db/app_database.dart';
 import 'package:soundmix/core/library/cover_extractor.dart';
 import 'package:soundmix/core/library/library_source.dart';
@@ -169,6 +170,12 @@ class FakeAudioEngine implements AudioEngine {
   @override
   Future<void> setRepeatOne(bool on) async => loopOne = on;
 
+  /// Os ganhos pedidos, em ordem.
+  final gains = <double>[];
+
+  @override
+  Future<void> setGain(double db) async => gains.add(db);
+
   /// O fim natural da faixa atual: repete, passa para a próxima ou termina.
   void finishTrack() {
     pos = Duration.zero;
@@ -197,4 +204,23 @@ class FakeCoverExtractor implements CoverExtractor {
     if (!withCover.contains(folder)) return null;
     return CoverThumbs(Uint8List.fromList([1, 2, 3]), Uint8List.fromList([4, 5, 6]));
   }
+}
+
+/// Devolve as medições de [measures] pelo caminho e anota o que mediu.
+class FakeLoudnessAnalyzer implements LoudnessAnalyzer {
+  final measures = <String, LoudnessMeasure>{};
+  final measured = <String>[];
+
+  /// Se houver, cada medição espera por ele (para pegar uma medição no meio).
+  Completer<void>? gate;
+
+  @override
+  Future<LoudnessMeasure?> measure(String path) async {
+    measured.add(path);
+    await gate?.future;
+    return measures[path];
+  }
+
+  @override
+  Future<void> dispose() async {}
 }

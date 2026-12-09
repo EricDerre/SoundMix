@@ -78,15 +78,34 @@ Etapas (começada em 27/11/2026):
    - **Nas faixas:** "Tocar a seguir", "Adicionar à fila", "Ir para o álbum/artista", e o botão "Aleatório" nas listas.
 
    No celular, tudo isso funcionou, inclusive a notificação, a tela de bloqueio e os botões do fone: 1 toque pausa, 2 toques e o "próxima" do Bluetooth avançam. No Windows, o teste de integração confirmou com o mpv de verdade que a fila avança sozinha no fim da faixa.
-5. [ ] **Bateria:**
+5. [x] **Bateria:**
    - posição só com o app visível. Hoje o `mpv_audio_kit` manda a posição até 30 vezes por segundo mesmo sem ninguém ouvindo, e é isso que acorda o Flutter/Dart com a tela apagada;
    - buffer de áudio maior;
    - app quieto quando pausado;
    - medir de novo por thread contra o Musicolet.
+
+   ✅ 08/12/2026, medido com `tools/perf/threads.sh` (tela apagada, mesmo álbum nos dois apps):
+   - **SoundMix já gasta menos que o Musicolet.** Tocando: 17,9% de um núcleo somando app, audioserver e HAL, contra 19,2%. Pausado: 0,02% contra 0,33%. A comparação do S3 (3,7% para o Musicolet) estava errada: lia o processo errado, e a fila acabou antes.
+   - **Pausado, o app fica quieto:** 1 acordada por segundo. O timer que salva o ponto só roda tocando, e há teste para isso.
+   - **Buffer maior não ajuda:** com 1 s ou 2 s, o mpv acorda igual (~20–30/s), no ritmo do AAudio. Fica em 200 ms.
+   - **Saída em 16 bits não ajuda:** o audioserver continua em ~6%. Fica o padrão.
+   - **A posição com a tela apagada continua custando ~3,7%** (o Flutter/Dart acorda 25 vezes por segundo). O app não a escuta mais com a tela apagada, mas o `mpv_audio_kit` a repassa por conta própria. Cortar isso exige mudar o pacote: pedir ao autor ou remendar uma cópia (pendente).
 6. [ ] **Som:**
+   - **Nivelamento automático entre músicas** (pedido em 08/12/2026: na biblioteca do celular há músicas mais altas e mais baixas):
+     - medir a loudness de cada faixa (EBU R128: altura média em LUFS e pico real) e guardar no banco;
+     - aplicar um ganho fixo por faixa ou por álbum (alvo de -18 LUFS, como o ReplayGain 2.0), limitado para o pico não passar de -1 dBTP, sem compressão;
+     - medir a faixa que toca e as próximas da fila; o resto da biblioteca, com o app na tela.
+
+     ✅ 08/12/2026, construído e medido no celular ([ADR 0007](adr/0007-nivelamento-de-volume.md)):
+     - **A medição nativa do `mpv_audio_kit` ficou de fora.** É uma só por processo: quando o player principal carrega um arquivo, ela devolve a loudness do arquivo dele. O app mede com um segundo mpv, mudo, e o filtro `ebur128`, que bate com o FFmpeg.
+     - **No celular:** 4,2–4,8 s por faixa em média (a mais lenta, 13 s). A biblioteca de 406 faixas levou ~30 min com o app na tela, uma vez só.
+     - **Faixa sem medição** (nova, ou que não deu para medir) recebe o ganho da faixa típica da biblioteca, só para baixo.
+     - **23 das 406 não deram para medir, todas por arquivo estragado:** 8 vazios (0 bytes) e 15 `.m4a` de um app de download, com o cabeçalho do MP4 fragmentado errado. O áudio deles está inteiro: dá para consertar (Fase 2).
+     - Falta ouvir no celular: o ganho na troca de faixa, inclusive sem pausa entre faixas (gapless).
    - EQ com presets;
-   - ReplayGain: o `mpv_audio_kit` já aplica o das tags;
+   - ReplayGain das tags: fica desligado, e vale a medição própria, igual para todos os arquivos (ADR 0007);
    - timer de desligamento.
+   - Conferido em 08/12/2026: o app entrega cada música ao Android na taxa dela (ex.: 44,1 kHz); o celular converte para 48 kHz e 16 bits no alto-falante, como faz com qualquer app.
 7. [ ] **Letras:** LRC embutida ou ao lado do arquivo, e LRCLIB (online, opcional).
 8. [ ] **Aparência:** temas (claro, escuro, AMOLED, cor da capa), layouts do player, visualizador no app e layout de desktop no Windows.
 
@@ -97,6 +116,8 @@ O player de mídia do sistema, o mais completo possível: capa, cores, botões e
 ## Fase 2 — Downloader + gestão da biblioteca
 
 Compartilhar → SoundMix, colar link, playlists, fila com retomada, pipeline de metadados (YT Music → MusicBrainz → AcoustID), capas, organização em pastas, duplicados, atualização do yt-dlp dentro do app.
+
+Consertar arquivos estragados, com o OK do usuário para cada arquivo: os `.m4a` fragmentados com `moof`/`traf`/`trun` de tamanho 0 e o `data_offset` 8 bytes antes do áudio (achados na etapa 6 da Fase 1, ver ADR 0007), e avisar dos arquivos vazios.
 
 ## Fase 3 — Reconhecimento
 
